@@ -40,23 +40,22 @@ export function ServiceStatusBanner() {
     return (
       <div
         role="alert"
-        className="border-b border-status-error/30 bg-status-error/10 px-4 py-2.5 text-xs text-status-error sm:px-6 lg:px-8"
+        className="fixed top-3 left-1/2 z-50 w-[calc(100%-1.5rem)] max-w-lg -translate-x-1/2 rounded-[4px] border border-status-error/50 bg-background px-3.5 py-2.5 text-xs shadow-lg"
       >
-        <div className="mx-auto flex max-w-screen-2xl flex-wrap items-center justify-between gap-2">
-          <div className="flex items-center gap-2">
+        <div className="flex items-center justify-between gap-3">
+          <div className="flex min-w-0 items-center gap-2 text-status-error">
             <WifiOff className="h-4 w-4 shrink-0" />
-            <span className="font-medium">
-              You are offline. Live breach and URL threat data cannot be
-              retrieved, but your local encrypted vault remains accessible.
+            <span className="font-medium text-text-primary">
+              No network — live checks unavailable. Local vault active.
             </span>
           </div>
           <button
             type="button"
             onClick={() => void refreshHealth()}
-            className="inline-flex h-8 items-center gap-1.5 rounded-[2px] border border-status-error/40 bg-background px-2.5 text-xs font-medium text-status-error hover:bg-background-secondary"
+            className="inline-flex h-7 shrink-0 items-center gap-1.5 rounded-[2px] border border-status-error/40 bg-status-error/10 px-2.5 text-xs font-medium text-status-error transition-colors hover:bg-status-error/20"
           >
             <RefreshCw className="h-3 w-3" />
-            Retry
+            <span>Retry</span>
           </button>
         </div>
       </div>

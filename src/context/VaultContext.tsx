@@ -47,7 +47,7 @@ interface VaultContextValue {
   autoLockMinutes: AutoLockMinutes;
   setAutoLockMinutes: (mins: AutoLockMinutes) => void;
   serviceStatus: ServiceStatusState;
-  refreshHealth: () => Promise<void>;
+  refreshHealth: (options?: { silent?: boolean }) => Promise<void>;
   toasts: ToastMessage[];
   addToast: (type: ToastMessage['type'], message: string) => void;
   dismissToast: (id: string) => void;
@@ -164,7 +164,7 @@ export function VaultProvider({ children }: { children: React.ReactNode }) {
     }
   }, []);
 
-  const refreshHealth = useCallback(async () => {
+  const refreshHealth = useCallback(async (options?: { silent?: boolean }) => {
     if (typeof navigator !== 'undefined' && !navigator.onLine) {
       setServiceStatus({
         state: 'offline',
@@ -173,7 +173,9 @@ export function VaultProvider({ children }: { children: React.ReactNode }) {
       return;
     }
 
-    setServiceStatus((prev) => ({ ...prev, state: 'checking' }));
+    if (!options?.silent) {
+      setServiceStatus((prev) => ({ ...prev, state: 'checking' }));
+    }
     const controller = new AbortController();
     const timeout = setTimeout(() => controller.abort(), 5000);
     try {
@@ -255,6 +257,17 @@ export function VaultProvider({ children }: { children: React.ReactNode }) {
       window.removeEventListener('online', handleOnline);
     };
   }, [addToast, refreshHealth]);
+
+  // Silent reconnect probe while offline
+  useEffect(() => {
+    if (serviceStatus.state !== 'offline') return;
+    const interval = setInterval(() => {
+      if (typeof navigator === 'undefined' || navigator.onLine) {
+        void refreshHealth({ silent: true });
+      }
+    }, 15_000);
+    return () => clearInterval(interval);
+  }, [serviceStatus.state, refreshHealth]);
 
   const persistCredentials = useCallback(async (next: CredentialEntry[]) => {
     const key = masterPasswordRef.current;
