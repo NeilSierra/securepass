@@ -1,4 +1,4 @@
-export const APP_VERSION = '1.1.0';
+export const APP_VERSION = '1.2.0';
 
 export interface ReleaseNote {
   version: string;
@@ -8,6 +8,17 @@ export interface ReleaseNote {
 }
 
 export const PATCH_NOTES: ReleaseNote[] = [
+  {
+    version: '1.2.0',
+    date: '2026-12-04',
+    title: 'Voice Search Input',
+    changes: [
+      'Added Web Speech API voice search button to the /vault search bar.',
+      'Added explicit microphone permission verification via getUserMedia before starting speech recognition.',
+      'Populates recognized speech directly into the editable search input while keeping manual typing always available.',
+      'Added clear inline status messages for listening, success, permission-denied, unsupported-browser, and error states.',
+    ],
+  },
   {
     version: '1.1.0',
     date: '2026-12-04',

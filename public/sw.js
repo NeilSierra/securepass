@@ -1,4 +1,4 @@
-const VERSION = '1.1.0';
+const VERSION = '1.2.0';
 const SHELL_CACHE = `securepass-shell-v${VERSION}`;
 const STATIC_CACHE = `securepass-static-v${VERSION}`;
 
