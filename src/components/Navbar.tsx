@@ -77,34 +77,56 @@ export function Navbar() {
   if (vaultMode === 'locked') {
     return (
       <>
-        <div className="absolute top-4 left-4 right-4 z-30 flex flex-wrap items-center gap-2.5 sm:top-5 sm:left-6 sm:right-auto sm:gap-3">
-          <Link
-            href="/"
-            className="flex items-center gap-2 font-medium tracking-tight text-text-primary"
-          >
-            <Image
-              src="/securepass-logo.png"
-              alt="SecurePass"
-              width={26}
-              height={26}
-              className="h-6 w-6 rounded-[2px] object-contain"
-              priority
-            />
-            <span className="text-[16px] font-medium tracking-[-0.02em]">
-              SecurePass
-            </span>
-          </Link>
-          <span className="inline-flex items-center gap-1.5 rounded-[2px] border border-tag-border bg-background px-2.5 py-1 font-mono text-[11px] tracking-[0.04em] text-text-secondary uppercase">
-            <span className="h-1.5 w-1.5 rounded-full bg-text-faint" />
-            Vault Locked
-          </span>
+        <div className="absolute top-4 left-4 right-4 z-30 flex flex-wrap items-center justify-between gap-2.5 sm:top-5 sm:left-6 sm:right-6">
+          <div className="flex flex-wrap items-center gap-2.5 sm:gap-3">
+            <Link
+              href="/"
+              className="flex items-center gap-2 font-medium tracking-tight text-text-primary"
+            >
+              <Image
+                src="/securepass-logo.png"
+                alt="SecurePass"
+                width={26}
+                height={26}
+                className="h-6 w-6 rounded-[2px] object-contain"
+                priority
+              />
+              <span className="text-[16px] font-medium tracking-[-0.02em]">
+                SecurePass
+              </span>
+            </Link>
+            <button
+              type="button"
+              onClick={() => setPatchNotesOpen(true)}
+              title="View patch notes"
+              className="rounded-[2px] border border-transparent px-1.5 py-0.5 font-mono text-[11px] text-text-faint transition-colors hover:border-border hover:bg-background hover:text-text-primary"
+            >
+              v{APP_VERSION}
+            </button>
+          </div>
+
           <button
             type="button"
-            onClick={() => setPatchNotesOpen(true)}
-            title="View patch notes"
-            className="rounded-[2px] border border-transparent px-1.5 py-0.5 font-mono text-[11px] text-text-faint transition-colors hover:border-border hover:bg-background hover:text-text-primary"
+            onClick={() => setTheme(theme === 'light' ? 'dark' : 'light')}
+            aria-label={
+              theme === 'light' ? 'Switch to Dark mode' : 'Switch to Light mode'
+            }
+            title={
+              theme === 'light' ? 'Switch to Dark mode' : 'Switch to Light mode'
+            }
+            className="inline-flex h-9 items-center gap-1.5 rounded-[2px] border border-border bg-background px-3 text-xs font-medium text-text-primary transition-colors hover:bg-background-secondary"
           >
-            v{APP_VERSION}
+            {theme === 'light' ? (
+              <>
+                <Moon className="h-3.5 w-3.5" />
+                <span className="hidden sm:inline">Dark</span>
+              </>
+            ) : (
+              <>
+                <Sun className="h-3.5 w-3.5" />
+                <span className="hidden sm:inline">Light</span>
+              </>
+            )}
           </button>
         </div>
         <PatchNotesModal
