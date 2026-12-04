@@ -12,10 +12,13 @@ import {
   Download,
   Folder,
   Layers,
+  Mic,
+  MicOff,
   Plus,
   RefreshCw,
   Search,
   Upload,
+  X,
 } from 'lucide-react';
 import { useVault } from '@/context/VaultContext';
 import type { CredentialEntry, VaultFilter } from '@/types/security';
@@ -23,6 +26,7 @@ import { SecurityResultModal } from '@/components/SecurityResultModal';
 import { CredentialDetailModal } from '@/components/CredentialDetailModal';
 import { ConfirmModal } from '@/components/ConfirmModal';
 import { ServiceLogo } from '@/components/ServiceLogo';
+import { useVoiceInput } from '@/hooks/useVoiceInput';
 
 type VaultSort = 'updated' | 'created' | 'alpha_asc' | 'alpha_desc';
 type VaultGroupBy = 'group' | 'risk';
@@ -82,6 +86,10 @@ export function Vault() {
   );
 
   const [search, setSearch] = useState('');
+  const voice = useVoiceInput({
+    onTranscript: (text) => setSearch(text),
+    onNotify: addToast,
+  });
   const [currentPage, setCurrentPage] = useState(1);
   const [detailEntryId, setDetailEntryId] = useState<string | null>(null);
   const [recheckingId, setRecheckingId] = useState<string | null>(null);
@@ -296,6 +304,30 @@ export function Vault() {
         </div>
       </div>
 
+      {voice.status !== 'idle' && voice.statusMessage && (
+        <div
+          role="status"
+          aria-live="polite"
+          className={`mt-2.5 flex items-center justify-between gap-2 rounded-[4px] border px-3 py-2 text-xs ${
+            voice.status === 'listening'
+              ? 'border-product-accent/40 bg-product-accent/10 text-product-accent'
+              : voice.status === 'success'
+                ? 'border-status-success/40 bg-status-success/10 text-status-success'
+                : 'border-status-error/40 bg-status-error/10 text-status-error'
+          }`}
+        >
+          <span className="font-medium">{voice.statusMessage}</span>
+          <button
+            type="button"
+            onClick={voice.clearStatus}
+            aria-label="Dismiss voice status"
+            className="rounded-[2px] p-0.5 opacity-75 hover:opacity-100"
+          >
+            <X className="h-3.5 w-3.5" />
+          </button>
+        </div>
+      )}
+
       <ChevronRight className="h-4 w-4 shrink-0 text-text-faint transition-transform group-hover:translate-x-0.5 group-hover:text-product-accent" />
     </button>
   );
@@ -381,6 +413,30 @@ export function Vault() {
         </div>
       </div>
 
+      {voice.status !== 'idle' && voice.statusMessage && (
+        <div
+          role="status"
+          aria-live="polite"
+          className={`mt-2.5 flex items-center justify-between gap-2 rounded-[4px] border px-3 py-2 text-xs ${
+            voice.status === 'listening'
+              ? 'border-product-accent/40 bg-product-accent/10 text-product-accent'
+              : voice.status === 'success'
+                ? 'border-status-success/40 bg-status-success/10 text-status-success'
+                : 'border-status-error/40 bg-status-error/10 text-status-error'
+          }`}
+        >
+          <span className="font-medium">{voice.statusMessage}</span>
+          <button
+            type="button"
+            onClick={voice.clearStatus}
+            aria-label="Dismiss voice status"
+            className="rounded-[2px] p-0.5 opacity-75 hover:opacity-100"
+          >
+            <X className="h-3.5 w-3.5" />
+          </button>
+        </div>
+      )}
+
       {/* Unified Search, Group & Sort Strip */}
       <div className="mt-6 rounded-[4px] border border-border bg-background">
         <div className="flex flex-col border-b border-border sm:flex-row sm:items-center">
@@ -391,8 +447,33 @@ export function Vault() {
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Filter by service, username, URL, or group…"
-              className="h-10 w-full rounded-t-[4px] bg-background pr-4 pl-10 text-sm text-text-primary placeholder:text-text-faint focus:outline-none sm:rounded-tr-none sm:rounded-tl-[4px]"
+              className="h-10 w-full rounded-t-[4px] bg-background pr-11 pl-10 text-sm text-text-primary placeholder:text-text-faint focus:outline-none sm:rounded-tr-none sm:rounded-tl-[4px]"
             />
+            <button
+              type="button"
+              onClick={() => void voice.startListening()}
+              aria-label={
+                voice.isListening ? 'Stop voice search' : 'Start voice search'
+              }
+              title={
+                voice.isListening ? 'Stop voice search' : 'Search by voice'
+              }
+              className={`absolute top-1/2 right-1.5 inline-flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-[2px] border transition-colors ${
+                voice.isListening
+                  ? 'animate-pulse border-product-accent bg-product-accent/15 text-product-accent'
+                  : voice.status === 'permission-denied' ||
+                      voice.status === 'unsupported-browser'
+                    ? 'border-status-error/40 bg-status-error/10 text-status-error'
+                    : 'border-border bg-background-secondary text-text-secondary hover:text-text-primary'
+              }`}
+            >
+              {voice.status === 'permission-denied' ||
+              voice.status === 'unsupported-browser' ? (
+                <MicOff className="h-3.5 w-3.5" />
+              ) : (
+                <Mic className="h-3.5 w-3.5" />
+              )}
+            </button>
           </div>
 
           <div className="grid grid-cols-2 divide-x divide-border sm:flex sm:divide-x-0">
@@ -536,6 +617,30 @@ export function Vault() {
           })}
         </div>
       </div>
+
+      {voice.status !== 'idle' && voice.statusMessage && (
+        <div
+          role="status"
+          aria-live="polite"
+          className={`mt-2.5 flex items-center justify-between gap-2 rounded-[4px] border px-3 py-2 text-xs ${
+            voice.status === 'listening'
+              ? 'border-product-accent/40 bg-product-accent/10 text-product-accent'
+              : voice.status === 'success'
+                ? 'border-status-success/40 bg-status-success/10 text-status-success'
+                : 'border-status-error/40 bg-status-error/10 text-status-error'
+          }`}
+        >
+          <span className="font-medium">{voice.statusMessage}</span>
+          <button
+            type="button"
+            onClick={voice.clearStatus}
+            aria-label="Dismiss voice status"
+            className="rounded-[2px] p-0.5 opacity-75 hover:opacity-100"
+          >
+            <X className="h-3.5 w-3.5" />
+          </button>
+        </div>
+      )}
 
       {/* Grouped or Flat Credential Cards */}
       {filtered.length === 0 ? (
