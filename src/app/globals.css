@@ -1,0 +1,274 @@
+@import "tailwindcss";
+
+@theme inline {
+  --color-background: var(--sp-bg);
+  --color-background-secondary: var(--sp-bg-secondary);
+  --color-background-inverted: var(--sp-bg-inverted);
+  --color-promo-bg: var(--sp-promo-bg);
+
+  --color-text-primary: var(--sp-text-primary);
+  --color-text-primary-inverted: var(--sp-text-primary-inverted);
+  --color-text-secondary: var(--sp-text-secondary);
+  --color-text-faint: var(--sp-text-faint);
+
+  --color-border: var(--sp-border);
+  --color-border-input: var(--sp-border-input);
+  --color-tag-border: var(--sp-tag-border);
+
+  --color-link: var(--sp-link);
+  --color-button-wipe: #6c35f5;
+  --color-product-accent: var(--sp-product-accent);
+
+  --color-iris-25: #f8f8fe;
+  --color-iris-50: #eeeffd;
+  --color-iris-100: #e1e3fc;
+  --color-iris-200: #cdcefb;
+  --color-iris-300: #b3b1fa;
+  --color-iris-400: #968dfa;
+  --color-iris-500: #7e64fb;
+  --color-iris-600: #6c35f5;
+  --color-iris-700: #581ccb;
+  --color-iris-800: #411d92;
+  --color-iris-900: #2e1964;
+  --color-iris-950: #1f1342;
+
+  --color-status-success: var(--sp-status-success);
+  --color-status-error: var(--sp-status-error);
+  --color-status-warning: var(--sp-status-warning);
+
+  --color-code-bg: #141414;
+  --color-code-text: #eeeeee;
+  --color-code-border: #303030;
+  --color-code-muted: #aaaaaa;
+  --color-code-keyword: #cdcefb;
+  --color-code-string: #eabe95;
+  --color-code-number: #faf1a3;
+  --color-code-ok: #5cffb8;
+
+  --font-sans: "PPNeueMontreal", var(--font-inter), ui-sans-serif, system-ui, -apple-system, sans-serif;
+  --font-mono: "PPNeueMontrealMono", var(--font-jetbrains-mono), ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+
+  --radius-button: 2px;
+  --radius-window: 4px;
+  --radius-platform: 6px;
+}
+
+:root,
+:root[data-brand="next"] {
+  color-scheme: light;
+  --sp-bg: #ffffff;
+  --sp-bg-secondary: #fafafa;
+  --sp-bg-subtle: #f0f0f0;
+  --sp-bg-inverted: #0d0d0d;
+  --sp-promo-bg: #efefff;
+
+  --sp-text-primary: #0d0d0d;
+  --sp-text-primary-inverted: #ffffff;
+  --sp-text-secondary: #4d4d4d;
+  --sp-text-faint: #6b6b6b;
+
+  --sp-border: #e3e3e3;
+  --sp-border-input: #c7c7c7;
+  --sp-tag-border: #0d0d0d24;
+
+  --sp-link: #581ccb;
+  --sp-product-accent: #6c35f5;
+
+  --sp-status-success: #0b7d55;
+  --sp-status-error: #cf3f48;
+  --sp-status-warning: #b54708;
+
+  --sp-diagram-bg: #f7f7f7;
+  --sp-diagram-border: #e7e7e7;
+  --sp-diagram-text: #581ccb;
+  --sp-nav-hover: #1111110f;
+  --sp-grid-line: #e3e3e380;
+}
+
+.dark,
+.dark[data-brand="next"] {
+  color-scheme: dark;
+  --sp-bg: #0d0d0d;
+  --sp-bg-secondary: #141414;
+  --sp-bg-subtle: #1c1c1c;
+  --sp-bg-inverted: #ffffff;
+  --sp-promo-bg: #242434;
+
+  --sp-text-primary: #ffffff;
+  --sp-text-primary-inverted: #0d0d0d;
+  --sp-text-secondary: #c7c7c7;
+  --sp-text-faint: #b3b3b3;
+
+  --sp-border: #272727;
+  --sp-border-input: #4d4d4d;
+  --sp-tag-border: #ffffff29;
+
+  --sp-link: #b3b1fa;
+  --sp-product-accent: #968dfa;
+
+  --sp-status-success: #45c98f;
+  --sp-status-error: #ff6b70;
+  --sp-status-warning: #fbbf24;
+
+  --sp-diagram-bg: #161526;
+  --sp-diagram-border: #332d5d;
+  --sp-diagram-text: #cdcefb;
+  --sp-nav-hover: #ffffff14;
+  --sp-grid-line: #27272799;
+}
+
+@layer base {
+  html {
+    background-color: var(--sp-bg);
+    color: var(--sp-text-primary);
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  body {
+    background-color: var(--sp-bg);
+    color: var(--sp-text-primary);
+    min-height: 100vh;
+  }
+
+  * {
+    border-color: var(--sp-border);
+    scrollbar-width: thin;
+    scrollbar-color: var(--sp-border-input) var(--sp-bg-secondary);
+  }
+
+  *::-webkit-scrollbar {
+    width: 8px;
+    height: 8px;
+  }
+
+  *::-webkit-scrollbar-track {
+    background: var(--sp-bg-secondary);
+    border-left: 1px solid var(--sp-border);
+  }
+
+  *::-webkit-scrollbar-thumb {
+    background: var(--sp-border-input);
+    border-radius: 2px;
+    border: 1px solid var(--sp-bg-secondary);
+  }
+
+  *::-webkit-scrollbar-thumb:hover {
+    background: #6c35f5;
+  }
+}
+
+.bg-grid {
+  background-image:
+    linear-gradient(to right, var(--sp-grid-line) 1px, transparent 1px),
+    linear-gradient(to bottom, var(--sp-grid-line) 1px, transparent 1px);
+  background-size: 48px 48px;
+}
+
+.btn-wipe {
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+  transition: transform 150ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+.btn-wipe::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background-color: #6c35f5;
+  transform: scaleX(0);
+  transform-origin: left;
+  transition: transform 220ms cubic-bezier(0.2, 0.8, 0.2, 1);
+  z-index: -1;
+}
+
+.btn-wipe:hover:not(:disabled)::before {
+  transform: scaleX(1);
+}
+
+.btn-wipe:hover:not(:disabled) {
+  color: #ffffff;
+  border-color: #6c35f5;
+}
+
+.btn-wipe:active:not(:disabled) {
+  transform: scale(0.96);
+}
+
+.corner-glow {
+  background-image: radial-gradient(
+    45% 75% at 92% 100%,
+    color-mix(in srgb, #6c35f5 14%, transparent),
+    transparent
+  );
+}
+
+.corner-glow-green {
+  background-image: radial-gradient(
+    45% 75% at 92% 100%,
+    color-mix(in srgb, var(--sp-status-success) 16%, transparent),
+    transparent
+  );
+}
+
+.corner-glow-yellow {
+  background-image: radial-gradient(
+    45% 75% at 92% 100%,
+    color-mix(in srgb, var(--sp-status-warning) 18%, transparent),
+    transparent
+  );
+}
+
+.corner-glow-red {
+  background-image: radial-gradient(
+    45% 75% at 92% 100%,
+    color-mix(in srgb, var(--sp-status-error) 16%, transparent),
+    transparent
+  );
+}
+
+@keyframes toast-enter {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes toast-exit {
+  from {
+    opacity: 1;
+    transform: translateX(0) scale(1);
+  }
+  to {
+    opacity: 0;
+    transform: translateX(16px) scale(0.98);
+  }
+}
+
+@keyframes toast-progress {
+  from {
+    transform: scaleX(1);
+  }
+  to {
+    transform: scaleX(0);
+  }
+}
+
+.animate-toast-enter {
+  animation: toast-enter 220ms cubic-bezier(0.2, 0.8, 0.2, 1) forwards;
+}
+
+.animate-toast-exit {
+  animation: toast-exit 200ms cubic-bezier(0.2, 0.8, 0.2, 1) forwards;
+}
+
+.animate-toast-progress {
+  transform-origin: left;
+  animation: toast-progress 2000ms linear forwards;
+}
