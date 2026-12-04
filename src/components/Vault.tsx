@@ -88,7 +88,6 @@ export function Vault() {
   const [search, setSearch] = useState('');
   const voice = useVoiceInput({
     onTranscript: (text) => setSearch(text),
-    onNotify: addToast,
   });
   const [currentPage, setCurrentPage] = useState(1);
   const [detailEntryId, setDetailEntryId] = useState<string | null>(null);

@@ -226,7 +226,7 @@ export function useVoiceInput({
         const cleaned = combined.trim();
         onTranscriptRef.current(cleaned);
 
-        if (sawFinal && cleaned) {
+        if (sawFinal && cleaned && !hasFinalResultRef.current) {
           hasFinalResultRef.current = true;
           const msg = `Voice recognized: "${cleaned}"`;
           setStatus('success');
