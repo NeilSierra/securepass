@@ -44,6 +44,9 @@ export function CredentialDetailModal({
     null
   );
   const copyTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const clipboardClearTimerRef = useRef<ReturnType<typeof setTimeout> | null>(
+    null
+  );
 
   useEffect(() => {
     setRevealed(false);
@@ -62,6 +65,9 @@ export function CredentialDetailModal({
   useEffect(() => {
     return () => {
       if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
+      if (clipboardClearTimerRef.current) {
+        clearTimeout(clipboardClearTimerRef.current);
+      }
     };
   }, []);
 
@@ -77,6 +83,17 @@ export function CredentialDetailModal({
       setCopiedField(field);
       if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
       copyTimerRef.current = setTimeout(() => setCopiedField(null), 1800);
+
+      if (field === 'password') {
+        if (clipboardClearTimerRef.current) {
+          clearTimeout(clipboardClearTimerRef.current);
+        }
+        clipboardClearTimerRef.current = setTimeout(() => {
+          void copyText('');
+        }, 30_000);
+        onCopyToast(true, 'Password (clipboard clears in 30s)');
+        return;
+      }
     }
     onCopyToast(ok, label);
   };

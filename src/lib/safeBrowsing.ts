@@ -54,12 +54,15 @@ export async function checkSafeBrowsing(
   }
 
   const apiKey = process.env.GOOGLE_SAFE_BROWSING_API_KEY!.trim();
-  const endpoint = `https://safebrowsing.googleapis.com/v4/threatMatches:find?key=${encodeURIComponent(apiKey)}`;
+  const endpoint = 'https://safebrowsing.googleapis.com/v4/threatMatches:find';
 
   try {
     const response = await fetch(endpoint, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: {
+        'Content-Type': 'application/json',
+        'X-Goog-Api-Key': apiKey,
+      },
       body: JSON.stringify({
         client: {
           clientId: 'securepass-app',

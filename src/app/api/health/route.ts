@@ -11,6 +11,11 @@ export async function GET() {
       timestamp: new Date().toISOString(),
       safeBrowsingConfigured: isSafeBrowsingConfigured(),
     },
-    { status: 200 }
+    {
+      status: 200,
+      headers: {
+        'Cache-Control': 'private, no-store',
+      },
+    }
   );
 }

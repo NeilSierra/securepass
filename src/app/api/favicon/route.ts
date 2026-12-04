@@ -1,9 +1,28 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { normalizeUrl } from '@/lib/validation';
+import { RateLimiter } from '@/lib/rateLimiter';
+import { isPrivateOrRestrictedHost, normalizeUrl } from '@/lib/validation';
 
 const FAVICON_TIMEOUT_MS = 3500;
+const faviconRateLimiter = new RateLimiter(120, 60_000);
+
+function extractClientIp(req: NextRequest): string {
+  const forwarded = req.headers.get('x-forwarded-for');
+  if (forwarded) {
+    const first = forwarded.split(',')[0]?.trim();
+    if (first) return first;
+  }
+  return req.headers.get('x-real-ip')?.trim() || '127.0.0.1';
+}
 
 export async function GET(req: NextRequest) {
+  const rate = faviconRateLimiter.check(extractClientIp(req));
+  if (!rate.allowed) {
+    return new NextResponse(null, {
+      status: 429,
+      headers: { 'Retry-After': String(rate.retryAfterSeconds) },
+    });
+  }
+
   const rawUrl = req.nextUrl.searchParams.get('url');
   if (!rawUrl) {
     return new NextResponse(null, { status: 400 });
@@ -21,7 +40,7 @@ export async function GET(req: NextRequest) {
     return new NextResponse(null, { status: 400 });
   }
 
-  if (!hostname || hostname === 'localhost' || /^127\.|^10\.|^192\.168\./.test(hostname)) {
+  if (isPrivateOrRestrictedHost(hostname)) {
     return new NextResponse(null, { status: 404 });
   }
 

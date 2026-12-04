@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  isPrivateOrRestrictedHost,
   normalizeUrl,
   validateCredentialFormInput,
   validateSecurityCheckPayload,
@@ -179,5 +180,41 @@ describe('Offline PWA support', () => {
     expect(m.display).toBe('standalone');
     expect(m.start_url).toBe('/');
     expect(m.icons && m.icons.length).toBeGreaterThan(0);
+  });
+});
+
+describe('isPrivateOrRestrictedHost', () => {
+  it('blocks localhost, local/internal domains, and private or metadata IP ranges', () => {
+    const blocked = [
+      '',
+      'localhost',
+      'app.localhost',
+      'printer.local',
+      'metadata.internal',
+      '127.0.0.1',
+      '10.0.0.1',
+      '172.16.0.1',
+      '172.31.255.255',
+      '192.168.1.1',
+      '169.254.169.254',
+      '100.64.0.1',
+      '0.0.0.0',
+      '::1',
+      '[::1]',
+      '::',
+      'fd00::1',
+      'fe80::1',
+      '::ffff:127.0.0.1',
+    ];
+    for (const host of blocked) {
+      expect(isPrivateOrRestrictedHost(host)).toBe(true);
+    }
+  });
+
+  it('allows public hostnames and public IPv4 addresses', () => {
+    const allowed = ['github.com', '1.1.1.1', '8.8.8.8', '172.32.0.1'];
+    for (const host of allowed) {
+      expect(isPrivateOrRestrictedHost(host)).toBe(false);
+    }
   });
 });

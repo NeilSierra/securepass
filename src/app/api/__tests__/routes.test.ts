@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { NextRequest } from 'next/server';
 import { GET as healthGET } from '@/app/api/health/route';
+import { GET as faviconGET } from '@/app/api/favicon/route';
 import { POST as securityCheckPOST } from '@/app/api/security/check/route';
 import { securityRateLimiter } from '@/lib/rateLimiter';
 import { clearHibpCache } from '@/lib/hibp';
@@ -22,6 +23,7 @@ describe('API Route Handlers', () => {
     delete process.env.GOOGLE_SAFE_BROWSING_API_KEY;
     const res = await healthGET();
     expect(res.status).toBe(200);
+    expect(res.headers.get('cache-control')).toBe('private, no-store');
     const data = await res.json();
     expect(data.status).toBe('ok');
     expect(data.safeBrowsingConfigured).toBe(false);
@@ -76,6 +78,7 @@ describe('API Route Handlers', () => {
 
     const res = await securityCheckPOST(req);
     expect(res.status).toBe(200);
+    expect(res.headers.get('cache-control')).toBe('private, no-store');
     const data = await res.json();
     expect(data.hibpRange.status).toBe('ok');
     expect(data.hibpRange.entries).toEqual([
@@ -83,5 +86,33 @@ describe('API Route Handlers', () => {
     ]);
     expect(data.safeBrowsing.status).toBe('safe');
     expect(fetchSpy).toHaveBeenCalledTimes(2);
+
+    const sbCall = fetchSpy.mock.calls.find(([input]) =>
+      String(input).includes('safebrowsing.googleapis.com')
+    );
+    expect(sbCall).toBeDefined();
+    expect(String(sbCall![0])).not.toContain('key=');
+    expect((sbCall![1]?.headers as Record<string, string>)['X-Goog-Api-Key']).toBe(
+      'test-real-key'
+    );
+  });
+
+  it('GET /api/favicon blocks private, metadata, and local SSRF targets without fetching', async () => {
+    const fetchSpy = vi.spyOn(globalThis, 'fetch');
+    const targets = [
+      'http://169.254.169.254/latest/meta-data/',
+      'http://172.16.0.1/',
+      'http://[::1]/',
+      'http://router.local/',
+    ];
+
+    for (const target of targets) {
+      const req = new NextRequest(
+        `http://localhost/api/favicon?url=${encodeURIComponent(target)}`
+      );
+      const res = await faviconGET(req);
+      expect([400, 404]).toContain(res.status);
+    }
+    expect(fetchSpy).not.toHaveBeenCalled();
   });
 });

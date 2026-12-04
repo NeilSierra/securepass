@@ -1,4 +1,4 @@
-export const APP_VERSION = '1.2.0';
+export const APP_VERSION = '1.3.0';
 
 export interface ReleaseNote {
   version: string;
@@ -8,6 +8,18 @@ export interface ReleaseNote {
 }
 
 export const PATCH_NOTES: ReleaseNote[] = [
+  {
+    version: '1.3.0',
+    date: '2026-12-04',
+    title: 'Security & Privacy Hardening',
+    changes: [
+      'Added Strict-Transport-Security (HSTS), upgrade-insecure-requests CSP directive, and Permissions-Policy headers in production.',
+      'Moved the Google Safe Browsing API key from the URL query string into the X-Goog-Api-Key header.',
+      'Added private, no-store Cache-Control headers on /api/security/check and /api/health responses.',
+      'Hardened /api/favicon against SSRF (blocking private, loopback, link-local, CGNAT, and IPv6 local ranges) and added per-IP rate limiting.',
+      'Added 30-second automatic clipboard clearing after copying a password in CredentialDetailModal.',
+    ],
+  },
   {
     version: '1.2.0',
     date: '2026-12-04',

@@ -151,3 +151,64 @@ export function validateVaultEnvelope(
     typeof record.updatedAt === 'string'
   );
 }
+
+/**
+ * Returns true if the hostname refers to localhost, a local/internal domain,
+ * or a private, loopback, link-local, CGNAT, or unspecified IP address.
+ */
+export function isPrivateOrRestrictedHost(hostname: string): boolean {
+  const normalized = hostname.trim().toLowerCase().replace(/^\[|\]$/g, '');
+  if (!normalized) return true;
+
+  if (
+    normalized === 'localhost' ||
+    normalized.endsWith('.localhost') ||
+    normalized.endsWith('.local') ||
+    normalized.endsWith('.internal')
+  ) {
+    return true;
+  }
+
+  const ipv4Match = /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/.exec(
+    normalized
+  );
+  if (ipv4Match) {
+    const a = Number(ipv4Match[1]);
+    const b = Number(ipv4Match[2]);
+    const c = Number(ipv4Match[3]);
+    const d = Number(ipv4Match[4]);
+    if (a > 255 || b > 255 || c > 255 || d > 255) return true;
+
+    return (
+      a === 0 || // 0.0.0.0/8
+      a === 10 || // 10.0.0.0/8
+      a === 127 || // 127.0.0.0/8 (loopback)
+      (a === 100 && b >= 64 && b <= 127) || // 100.64.0.0/10 (CGNAT)
+      (a === 169 && b === 254) || // 169.254.0.0/16 (link-local / metadata)
+      (a === 172 && b >= 16 && b <= 31) || // 172.16.0.0/12
+      (a === 192 && b === 168) // 192.168.0.0/16
+    );
+  }
+
+  if (normalized.includes(':')) {
+    if (normalized.startsWith('::ffff:')) {
+      return isPrivateOrRestrictedHost(normalized.slice('::ffff:'.length));
+    }
+    if (
+      normalized === '::1' ||
+      normalized === '::' ||
+      normalized === '0:0:0:0:0:0:0:1' ||
+      normalized === '0:0:0:0:0:0:0:0'
+    ) {
+      return true;
+    }
+    if (/^f[cd][0-9a-f]{2}:/.test(normalized)) {
+      return true; // fc00::/7 unique local
+    }
+    if (/^fe[89ab][0-9a-f]:/.test(normalized)) {
+      return true; // fe80::/10 link-local
+    }
+  }
+
+  return false;
+}
