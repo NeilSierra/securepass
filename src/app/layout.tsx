@@ -6,6 +6,7 @@ import { ErrorBoundary } from '@/components/ErrorBoundary';
 import { Navbar } from '@/components/Navbar';
 import { ServiceStatusBanner } from '@/components/ServiceStatusBanner';
 import { NotificationToast } from '@/components/NotificationToast';
+import { ServiceWorkerRegister } from '@/components/ServiceWorkerRegister';
 
 const inter = Inter({
   subsets: ['latin'],
@@ -23,6 +24,12 @@ export const metadata: Metadata = {
   title: 'SecurePass — Encrypted Vault & Breach Auditor',
   description:
     'Encrypted local password vault with zero-knowledge HaveIBeenPwned k-Anonymity breach detection and Google Safe Browsing v4 URL threat analysis.',
+  manifest: '/manifest.webmanifest',
+  appleWebApp: {
+    capable: true,
+    statusBarStyle: 'default',
+    title: 'SecurePass',
+  },
 };
 
 const themeInitScript = `
@@ -66,6 +73,7 @@ export default function RootLayout({
               </div>
             </div>
             <NotificationToast />
+            <ServiceWorkerRegister />
           </VaultProvider>
         </ErrorBoundary>
       </body>

@@ -21,6 +21,7 @@ import {
 import { useVault } from '@/context/VaultContext';
 import type { AutoLockMinutes } from '@/types/security';
 import { APP_VERSION } from '@/lib/version';
+import { PatchNotesModal } from '@/components/PatchNotesModal';
 
 const NAV_LINKS = [
   { href: '/', label: 'Dashboard', icon: LayoutDashboard },
@@ -49,6 +50,7 @@ export function Navbar() {
   const [mobileOpen, setMobileOpen] = useState(false);
   const [collapsed, setCollapsed] = useState(false);
   const [autoLockOpen, setAutoLockOpen] = useState(false);
+  const [patchNotesOpen, setPatchNotesOpen] = useState(false);
   const autoLockRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -74,31 +76,42 @@ export function Navbar() {
 
   if (vaultMode === 'locked') {
     return (
-      <div className="absolute top-4 left-4 right-4 z-30 flex flex-wrap items-center gap-2.5 sm:top-5 sm:left-6 sm:right-auto sm:gap-3">
-        <Link
-          href="/"
-          className="flex items-center gap-2 font-medium tracking-tight text-text-primary"
-        >
-          <Image
-            src="/securepass-logo.png"
-            alt="SecurePass"
-            width={26}
-            height={26}
-            className="h-6 w-6 rounded-[2px] object-contain"
-            priority
-          />
-          <span className="text-[16px] font-medium tracking-[-0.02em]">
-            SecurePass
+      <>
+        <div className="absolute top-4 left-4 right-4 z-30 flex flex-wrap items-center gap-2.5 sm:top-5 sm:left-6 sm:right-auto sm:gap-3">
+          <Link
+            href="/"
+            className="flex items-center gap-2 font-medium tracking-tight text-text-primary"
+          >
+            <Image
+              src="/securepass-logo.png"
+              alt="SecurePass"
+              width={26}
+              height={26}
+              className="h-6 w-6 rounded-[2px] object-contain"
+              priority
+            />
+            <span className="text-[16px] font-medium tracking-[-0.02em]">
+              SecurePass
+            </span>
+          </Link>
+          <span className="inline-flex items-center gap-1.5 rounded-[2px] border border-tag-border bg-background px-2.5 py-1 font-mono text-[11px] tracking-[0.04em] text-text-secondary uppercase">
+            <span className="h-1.5 w-1.5 rounded-full bg-text-faint" />
+            Vault Locked
           </span>
-        </Link>
-        <span className="inline-flex items-center gap-1.5 rounded-[2px] border border-tag-border bg-background px-2.5 py-1 font-mono text-[11px] tracking-[0.04em] text-text-secondary uppercase">
-          <span className="h-1.5 w-1.5 rounded-full bg-text-faint" />
-          Vault Locked
-        </span>
-        <span className="font-mono text-[11px] text-text-faint">
-          v{APP_VERSION}
-        </span>
-      </div>
+          <button
+            type="button"
+            onClick={() => setPatchNotesOpen(true)}
+            title="View patch notes"
+            className="rounded-[2px] border border-transparent px-1.5 py-0.5 font-mono text-[11px] text-text-faint transition-colors hover:border-border hover:bg-background hover:text-text-primary"
+          >
+            v{APP_VERSION}
+          </button>
+        </div>
+        <PatchNotesModal
+          open={patchNotesOpen}
+          onClose={() => setPatchNotesOpen(false)}
+        />
+      </>
     );
   }
 
@@ -305,8 +318,15 @@ export function Navbar() {
           </div>
         )}
 
-        <div className="pt-1 text-center font-mono text-[10px] tracking-[0.04em] text-text-faint">
-          {isCompact ? `v${APP_VERSION}` : `SecurePass v${APP_VERSION}`}
+        <div className="pt-1 text-center">
+          <button
+            type="button"
+            onClick={() => setPatchNotesOpen(true)}
+            title="View patch notes"
+            className="rounded-[2px] px-2 py-0.5 font-mono text-[10px] tracking-[0.04em] text-text-faint transition-colors hover:bg-background-secondary hover:text-text-primary"
+          >
+            {isCompact ? `v${APP_VERSION}` : `SecurePass v${APP_VERSION}`}
+          </button>
         </div>
       </div>
     </div>
@@ -388,6 +408,11 @@ export function Navbar() {
           />
         </button>
       </aside>
+
+      <PatchNotesModal
+        open={patchNotesOpen}
+        onClose={() => setPatchNotesOpen(false)}
+      />
     </>
   );
 }

@@ -165,6 +165,14 @@ export function VaultProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const refreshHealth = useCallback(async () => {
+    if (typeof navigator !== 'undefined' && !navigator.onLine) {
+      setServiceStatus({
+        state: 'offline',
+        safeBrowsingConfigured: false,
+      });
+      return;
+    }
+
     setServiceStatus((prev) => ({ ...prev, state: 'checking' }));
     const controller = new AbortController();
     const timeout = setTimeout(() => controller.abort(), 5000);
@@ -222,6 +230,31 @@ export function VaultProvider({ children }: { children: React.ReactNode }) {
 
     void refreshHealth();
   }, [refreshHealth, setTheme]);
+
+  // React to browser online/offline transitions
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+
+    const handleOffline = () => {
+      setServiceStatus({
+        state: 'offline',
+        safeBrowsingConfigured: false,
+      });
+      addToast('info', 'You are offline. Encrypted vault remains accessible.');
+    };
+
+    const handleOnline = () => {
+      addToast('success', 'Back online. Reconnecting security services…');
+      void refreshHealth();
+    };
+
+    window.addEventListener('offline', handleOffline);
+    window.addEventListener('online', handleOnline);
+    return () => {
+      window.removeEventListener('offline', handleOffline);
+      window.removeEventListener('online', handleOnline);
+    };
+  }, [addToast, refreshHealth]);
 
   const persistCredentials = useCallback(async (next: CredentialEntry[]) => {
     const key = masterPasswordRef.current;
@@ -454,6 +487,17 @@ export function VaultProvider({ children }: { children: React.ReactNode }) {
   const runFullAudit = useCallback(async () => {
     if (auditProgress.active || credentials.length === 0) return;
 
+    if (
+      (typeof navigator !== 'undefined' && !navigator.onLine) ||
+      serviceStatus.state === 'offline'
+    ) {
+      addToast(
+        'error',
+        'You are offline. Live security audit requires an internet connection.'
+      );
+      return;
+    }
+
     const total = credentials.length;
     setAuditProgress({ active: true, completed: 0, total });
 
@@ -500,7 +544,13 @@ export function VaultProvider({ children }: { children: React.ReactNode }) {
     } finally {
       setAuditProgress({ active: false, completed: 0, total: 0 });
     }
-  }, [auditProgress.active, credentials, persistCredentials, addToast]);
+  }, [
+    auditProgress.active,
+    credentials,
+    persistCredentials,
+    addToast,
+    serviceStatus.state,
+  ]);
 
   const deleteCredential = useCallback(
     async (id: string) => {

@@ -164,27 +164,29 @@ export function SecurityResultModal({
           </div>
         )}
 
-        {/* Persistent #141414 Telemetry Embed */}
+        {/* Audit Telemetry */}
         {result && (
-          <div className="mt-5 rounded-[4px] border border-[#303030] bg-[#141414] p-4 font-mono text-xs text-[#eeeeee]">
-            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#303030] pb-2 text-[11px] text-[#aaaaaa]">
+          <div className="mt-5 rounded-[4px] border border-border bg-background-secondary p-4 font-mono text-xs text-text-primary">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border pb-2 text-[11px] text-text-faint">
               <span>AUDIT TELEMETRY (ZERO-KNOWLEDGE)</span>
               <span>{new Date(result.checkedAt).toLocaleString()}</span>
             </div>
             <div className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-3">
               <div>
-                <span className="text-[#aaaaaa]">sha1_prefix: </span>
-                <span className="text-[#cdcefb]">
+                <span className="text-text-faint">sha1_prefix: </span>
+                <span className="font-medium text-link">
                   {result.prefixChecked || 'LOCAL'}
                 </span>
               </div>
               <div>
-                <span className="text-[#aaaaaa]">hibp_latency: </span>
-                <span className="text-[#faf1a3]">{result.timings.hibp}ms</span>
+                <span className="text-text-faint">hibp_latency: </span>
+                <span className="font-medium text-text-primary">
+                  {result.timings.hibp}ms
+                </span>
               </div>
               <div>
-                <span className="text-[#aaaaaa]">sb_latency: </span>
-                <span className="text-[#faf1a3]">
+                <span className="text-text-faint">sb_latency: </span>
+                <span className="font-medium text-text-primary">
                   {result.timings.safeBrowsing}ms
                 </span>
               </div>

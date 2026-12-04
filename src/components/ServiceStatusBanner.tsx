@@ -1,7 +1,12 @@
 'use client';
 
 import React from 'react';
-import { AlertCircle, AlertTriangle, Loader2, RefreshCw } from 'lucide-react';
+import {
+  AlertTriangle,
+  Loader2,
+  RefreshCw,
+  WifiOff,
+} from 'lucide-react';
 import { useVault } from '@/context/VaultContext';
 
 export function ServiceStatusBanner() {
@@ -16,10 +21,16 @@ export function ServiceStatusBanner() {
 
   if (serviceStatus.state === 'checking') {
     return (
-      <div className="border-b border-border bg-background-secondary px-4 py-2 text-xs text-text-secondary sm:px-6 lg:px-8">
-        <div className="mx-auto flex max-w-screen-2xl items-center gap-2">
-          <Loader2 className="h-3.5 w-3.5 animate-spin text-product-accent" />
-          <span>Checking security services…</span>
+      <div
+        role="status"
+        aria-live="polite"
+        className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4 backdrop-blur-[1px]"
+      >
+        <div className="flex items-center gap-3 rounded-[4px] border border-border bg-background px-5 py-4 shadow-lg">
+          <Loader2 className="h-4 w-4 animate-spin text-product-accent" />
+          <span className="font-mono text-xs tracking-[0.02em] text-text-primary">
+            Checking security services…
+          </span>
         </div>
       </div>
     );
@@ -33,10 +44,10 @@ export function ServiceStatusBanner() {
       >
         <div className="mx-auto flex max-w-screen-2xl flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2">
-            <AlertCircle className="h-4 w-4 shrink-0" />
+            <WifiOff className="h-4 w-4 shrink-0" />
             <span className="font-medium">
-              Security service unreachable. Breach and URL threat assessments
-              cannot run while offline.
+              You are offline. Live breach and URL threat data cannot be
+              retrieved, but your local encrypted vault remains accessible.
             </span>
           </div>
           <button

@@ -26,7 +26,11 @@ import {
   MAX_URL_LENGTH,
   validateCredentialFormInput,
 } from '@/lib/validation';
-import { runZeroKnowledgeSecurityCheck } from '@/lib/securityClient';
+import {
+  createOfflineSecurityResult,
+  OfflineSecurityCheckError,
+  runZeroKnowledgeSecurityCheck,
+} from '@/lib/securityClient';
 import { PasswordGeneratorModal } from '@/components/PasswordGeneratorModal';
 import { SecurityResultModal } from '@/components/SecurityResultModal';
 
@@ -133,10 +137,27 @@ export function CredentialForm() {
 
     setSubmitting(true);
     try {
-      const securityResult = await runZeroKnowledgeSecurityCheck(
-        password,
-        validation.normalizedUrl
-      );
+      let securityResult;
+      let savedOffline = false;
+
+      if (typeof navigator !== 'undefined' && !navigator.onLine) {
+        securityResult = createOfflineSecurityResult();
+        savedOffline = true;
+      } else {
+        try {
+          securityResult = await runZeroKnowledgeSecurityCheck(
+            password,
+            validation.normalizedUrl
+          );
+        } catch (err) {
+          if (err instanceof OfflineSecurityCheckError) {
+            securityResult = createOfflineSecurityResult();
+            savedOffline = true;
+          } else {
+            throw err;
+          }
+        }
+      }
 
       const saved = await addOrUpdateCredential(
         {
@@ -152,10 +173,12 @@ export function CredentialForm() {
       );
 
       addToast(
-        'success',
-        editingEntry
-          ? `Updated ${saved.serviceName} and refreshed security audit.`
-          : `Saved ${saved.serviceName} to encrypted vault.`
+        savedOffline ? 'info' : 'success',
+        savedOffline
+          ? `Saved ${saved.serviceName} offline. Live security check skipped until back online.`
+          : editingEntry
+            ? `Updated ${saved.serviceName} and refreshed security audit.`
+            : `Saved ${saved.serviceName} to encrypted vault.`
       );
       setCompletedEntry(saved);
     } catch (err) {

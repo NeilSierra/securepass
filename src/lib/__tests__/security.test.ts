@@ -8,6 +8,8 @@ import { classifyOverallRisk } from '@/lib/risk';
 import { generateSecurePassword } from '@/lib/passwordGenerator';
 import { matchHibpSuffix } from '@/lib/hibpClient';
 import { RateLimiter } from '@/lib/rateLimiter';
+import { createOfflineSecurityResult } from '@/lib/securityClient';
+import manifest from '@/app/manifest';
 
 describe('normalizeUrl', () => {
   it('prepends https:// when scheme is omitted', () => {
@@ -159,5 +161,23 @@ describe('RateLimiter', () => {
     expect(blocked.allowed).toBe(false);
     expect(blocked.retryAfterSeconds).toBeGreaterThan(0);
     expect(limiter.check('1.2.3.4', t + 61_000).allowed).toBe(true);
+  });
+});
+
+describe('Offline PWA support', () => {
+  it('createOfflineSecurityResult returns unknown overallRisk and unavailable providers', () => {
+    const res = createOfflineSecurityResult('5BAA6');
+    expect(res.overallRisk).toBe('unknown');
+    expect(res.hibp.status).toBe('unavailable');
+    expect(res.safeBrowsing.status).toBe('unavailable');
+    expect(res.prefixChecked).toBe('5BAA6');
+  });
+
+  it('manifest exposes standalone installable PWA metadata', () => {
+    const m = manifest();
+    expect(m.short_name).toBe('SecurePass');
+    expect(m.display).toBe('standalone');
+    expect(m.start_url).toBe('/');
+    expect(m.icons && m.icons.length).toBeGreaterThan(0);
   });
 });
