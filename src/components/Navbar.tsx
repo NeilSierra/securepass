@@ -285,21 +285,6 @@ export function Navbar() {
           )}
         </div>
 
-        <button
-          type="button"
-          title="Lock Vault"
-          onClick={() => {
-            setMobileOpen(false);
-            lockVault();
-          }}
-          className={`inline-flex h-9 w-full items-center justify-center rounded-[2px] border border-text-primary bg-background text-sm font-medium text-text-primary transition-colors hover:bg-background-secondary ${
-            isCompact ? 'px-0' : 'gap-1.5 px-3'
-          }`}
-        >
-          <Lock className="h-3.5 w-3.5 shrink-0" />
-          {!isCompact && <span>Lock Vault</span>}
-        </button>
-
         {isCompact ? (
           <button
             type="button"
@@ -350,6 +335,21 @@ export function Navbar() {
             </button>
           </div>
         )}
+
+        <button
+          type="button"
+          title="Lock Vault"
+          onClick={() => {
+            setMobileOpen(false);
+            lockVault();
+          }}
+          className={`inline-flex h-9 w-full items-center justify-center rounded-[2px] border border-text-primary bg-background text-sm font-medium text-text-primary transition-colors hover:bg-background-secondary ${
+            isCompact ? 'px-0' : 'gap-1.5 px-3'
+          }`}
+        >
+          <Lock className="h-3.5 w-3.5 shrink-0" />
+          {!isCompact && <span>Lock Vault</span>}
+        </button>
 
         <div className="pt-1 text-center">
           <button

@@ -12,6 +12,7 @@ import {
   FileText,
   RefreshCw,
   Trash2,
+  Users,
   X,
 } from 'lucide-react';
 import type { CredentialEntry } from '@/types/security';
@@ -23,6 +24,8 @@ import { getFolderIconId } from '@/lib/folderIcons';
 
 interface CredentialDetailModalProps {
   entry: CredentialEntry | null;
+  allEntries?: CredentialEntry[];
+  onSelectEntry?: (entry: CredentialEntry) => void;
   isRechecking: boolean;
   onClose: () => void;
   onOpenReport: (entry: CredentialEntry) => void;
@@ -33,6 +36,8 @@ interface CredentialDetailModalProps {
 
 export function CredentialDetailModal({
   entry,
+  allEntries = [],
+  onSelectEntry,
   isRechecking,
   onClose,
   onOpenReport,
@@ -100,6 +105,15 @@ export function CredentialDetailModal({
   };
 
   const itemType = entry.itemType ?? 'login';
+  const isSso = itemType === 'login' && entry.authMethod === 'sso';
+  const ssoParent =
+    isSso && entry.ssoParentId
+      ? allEntries.find((e) => e.id === entry.ssoParentId)
+      : undefined;
+  const connectedChildren = allEntries.filter(
+    (e) => e.authMethod === 'sso' && e.ssoParentId === entry.id
+  );
+  const displayUsername = entry.username || ssoParent?.username || '';
   const recoveryCodeLines =
     itemType === 'recovery_codes'
       ? entry.password
@@ -132,11 +146,15 @@ export function CredentialDetailModal({
                 >
                   {entry.serviceName}
                 </h2>
-                {itemType !== 'login' && (
+                {itemType !== 'login' ? (
                   <span className="rounded-[2px] border border-border bg-promo-bg px-1.5 py-0.5 font-mono text-[10px] tracking-[0.04em] text-link uppercase">
                     {itemType === 'api_key' ? 'API Key' : 'Recovery Codes'}
                   </span>
-                )}
+                ) : isSso ? (
+                  <span className="rounded-[2px] border border-border bg-promo-bg px-1.5 py-0.5 font-mono text-[10px] tracking-[0.04em] text-link uppercase">
+                    SSO
+                  </span>
+                ) : null}
                 {entry.group && (
                   <span className="inline-flex items-center gap-1 rounded-[2px] border border-tag-border bg-background-secondary px-1.5 py-0.5 font-mono text-[10px] tracking-[0.04em] text-text-secondary uppercase">
                     <FolderIconGlyph
@@ -173,7 +191,7 @@ export function CredentialDetailModal({
 
         {/* Credentials Box */}
         <div className="mt-4 divide-y divide-border rounded-[4px] border border-border bg-background-secondary/40">
-          {entry.username && (
+          {displayUsername && (
             <div className="flex items-center justify-between gap-3 px-3.5 py-2.5">
               <div className="min-w-0">
                 <span className="block font-mono text-[10px] tracking-[0.04em] text-text-faint uppercase">
@@ -181,16 +199,18 @@ export function CredentialDetailModal({
                     ? 'Key Label / Env Var'
                     : itemType === 'recovery_codes'
                       ? 'Account Label'
-                      : 'Username / Email'}
+                      : isSso && !entry.username
+                        ? 'Username / Email (Inherited from SSO)'
+                        : 'Username / Email'}
                 </span>
                 <code className="mt-0.5 block truncate font-mono text-xs text-text-primary">
-                  {entry.username}
+                  {displayUsername}
                 </code>
               </div>
               <button
                 type="button"
                 onClick={() =>
-                  void handleCopy('username', entry.username, 'Identifier')
+                  void handleCopy('username', displayUsername, 'Identifier')
                 }
                 aria-label="Copy identifier"
                 className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-[2px] border border-border bg-background text-text-secondary hover:bg-background-secondary hover:text-text-primary"
@@ -204,7 +224,35 @@ export function CredentialDetailModal({
             </div>
           )}
 
-          {itemType === 'recovery_codes' ? (
+          {isSso ? (
+            <div className="flex items-center justify-between gap-3 px-3.5 py-2.5">
+              <div className="min-w-0">
+                <span className="block font-mono text-[10px] tracking-[0.04em] text-text-faint uppercase">
+                  Parent SSO Account
+                </span>
+                {ssoParent ? (
+                  <p className="mt-0.5 truncate text-xs font-medium text-text-primary">
+                    Sign in with {ssoParent.serviceName}
+                    {ssoParent.username ? ` (${ssoParent.username})` : ''}
+                  </p>
+                ) : (
+                  <p className="mt-0.5 text-xs text-text-faint">
+                    Parent account not linked or removed
+                  </p>
+                )}
+              </div>
+              {ssoParent && onSelectEntry && (
+                <button
+                  type="button"
+                  onClick={() => onSelectEntry(ssoParent)}
+                  className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-[2px] border border-border bg-background px-2.5 text-xs font-medium text-link hover:border-product-accent hover:bg-background-secondary"
+                >
+                  <Users className="h-3.5 w-3.5" />
+                  <span>Open Parent</span>
+                </button>
+              )}
+            </div>
+          ) : itemType === 'recovery_codes' ? (
             <div className="px-3.5 py-3">
               <div className="flex items-center justify-between gap-2">
                 <span className="block font-mono text-[10px] tracking-[0.04em] text-text-faint uppercase">
@@ -323,6 +371,28 @@ export function CredentialDetailModal({
             <p className="mt-1 whitespace-pre-wrap text-xs leading-relaxed text-text-secondary">
               {entry.notes}
             </p>
+          </div>
+        )}
+
+        {/* Connected SSO Children */}
+        {connectedChildren.length > 0 && (
+          <div className="mt-4 rounded-[4px] border border-border bg-background-secondary/40 p-3.5">
+            <span className="block font-mono text-[10px] tracking-[0.04em] text-text-faint uppercase">
+              Connected SSO Accounts ({connectedChildren.length})
+            </span>
+            <div className="mt-2 flex flex-wrap gap-1.5">
+              {connectedChildren.map((child) => (
+                <button
+                  key={child.id}
+                  type="button"
+                  onClick={() => onSelectEntry?.(child)}
+                  className="inline-flex items-center gap-1.5 rounded-[2px] border border-border bg-background px-2.5 py-1 text-xs font-medium text-text-primary hover:border-product-accent hover:bg-background-secondary"
+                >
+                  <Users className="h-3 w-3 text-product-accent" />
+                  <span>{child.serviceName}</span>
+                </button>
+              ))}
+            </div>
           </div>
         )}
 

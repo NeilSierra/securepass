@@ -261,4 +261,42 @@ describe('v1.3.1 vault item types & folder icons', () => {
     expect(getDefaultFolderIconId('Gaming')).toBe('gamepad');
     expect(getFolderIconId('Gaming', { gaming: 'star' })).toBe('star');
   });
+
+  it('validates SSO login accounts with parent link and optional username/password', () => {
+    const validSso = validateCredentialFormInput({
+      id: 'cred_child',
+      itemType: 'login',
+      authMethod: 'sso',
+      ssoParentId: 'cred_google',
+      serviceName: 'Figma',
+      url: 'figma.com',
+      username: '',
+      password: '',
+    });
+    expect(validSso.valid).toBe(true);
+    expect(validSso.normalizedUrl).toBe('https://figma.com/');
+
+    const missingParent = validateCredentialFormInput({
+      itemType: 'login',
+      authMethod: 'sso',
+      ssoParentId: '',
+      serviceName: 'Figma',
+      url: 'figma.com',
+      username: '',
+      password: '',
+    });
+    expect(missingParent.valid).toBe(false);
+
+    const selfLink = validateCredentialFormInput({
+      id: 'cred_same',
+      itemType: 'login',
+      authMethod: 'sso',
+      ssoParentId: 'cred_same',
+      serviceName: 'Figma',
+      url: 'figma.com',
+      username: '',
+      password: '',
+    });
+    expect(selfLink.valid).toBe(false);
+  });
 });

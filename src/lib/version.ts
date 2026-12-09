@@ -1,4 +1,4 @@
-export const APP_VERSION = '1.3.3';
+export const APP_VERSION = '1.3.4';
 
 export interface ReleaseNote {
   version: string;
@@ -8,6 +8,17 @@ export interface ReleaseNote {
 }
 
 export const PATCH_NOTES: ReleaseNote[] = [
+  {
+    version: '1.3.4',
+    date: '2026-12-09',
+    title: 'SSO Parent Account Linking',
+    changes: [
+      'Added Sign-In Method selector (Password vs SSO Parent Account) for login credentials in /add.',
+      'Added two-way SSO navigation in CredentialDetailModal (Open Parent from child SSO logins and Connected SSO Accounts list on parent accounts).',
+      'SSO logins inherit password breach risk from their linked parent account while checking their own URL via Google Safe Browsing.',
+      'Added parent-account deletion warnings to prevent accidental unlinking.',
+    ],
+  },
   {
     version: '1.3.3',
     date: '2026-12-09',

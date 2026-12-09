@@ -372,11 +372,24 @@ export function Vault({ section = 'login' }: { section?: VaultItemType }) {
   const getEntryTypeLabel = (entry: CredentialEntry): string | null => {
     if (entry.itemType === 'api_key') return 'API Key';
     if (entry.itemType === 'recovery_codes') return 'Recovery';
+    if (entry.authMethod === 'sso') {
+      const parent = entry.ssoParentId
+        ? credentials.find((c) => c.id === entry.ssoParentId)
+        : undefined;
+      return parent ? `SSO · ${parent.serviceName}` : 'SSO';
+    }
     return null;
   };
 
   const getEntrySubtitle = (entry: CredentialEntry): string => {
     if (entry.username?.trim()) return entry.username;
+    if (entry.authMethod === 'sso') {
+      const parent = entry.ssoParentId
+        ? credentials.find((c) => c.id === entry.ssoParentId)
+        : undefined;
+      if (parent?.username?.trim()) return parent.username;
+      return parent ? `Via ${parent.serviceName}` : 'SSO account';
+    }
     if (entry.itemType === 'recovery_codes') {
       const count = entry.password
         .split(/\r?\n/)
@@ -972,6 +985,8 @@ export function Vault({ section = 'login' }: { section?: VaultItemType }) {
 
       <CredentialDetailModal
         entry={detailEntry}
+        allEntries={credentials}
+        onSelectEntry={(selected) => setDetailEntryId(selected.id)}
         isRechecking={
           detailEntry !== null && recheckingId === detailEntry.id
         }
@@ -1009,7 +1024,17 @@ export function Vault({ section = 'login' }: { section?: VaultItemType }) {
         title="Delete Credential?"
         description={
           deleteTarget
-            ? `Remove ${deleteTarget.serviceName} (${deleteTarget.username}) from your encrypted vault? This action cannot be undone.`
+            ? (() => {
+                const linkedCount = credentials.filter(
+                  (c) => c.ssoParentId === deleteTarget.id
+                ).length;
+                const base = `Remove ${deleteTarget.serviceName}${
+                  deleteTarget.username ? ` (${deleteTarget.username})` : ''
+                } from your encrypted vault? This action cannot be undone.`;
+                return linkedCount > 0
+                  ? `${base} Warning: This account is the SSO parent for ${linkedCount} linked account${linkedCount === 1 ? '' : 's'}, which will be unlinked.`
+                  : base;
+              })()
             : ''
         }
         confirmLabel="Delete"

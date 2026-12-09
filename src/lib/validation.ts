@@ -1,4 +1,8 @@
-import type { EncryptedVaultEnvelope, VaultItemType } from '@/types/security';
+import type {
+  EncryptedVaultEnvelope,
+  LoginAuthMethod,
+  VaultItemType,
+} from '@/types/security';
 
 export const MAX_PASSWORD_LENGTH = 256;
 export const MAX_API_KEY_LENGTH = 512;
@@ -97,7 +101,10 @@ export function validateSecurityCheckPayload(
 }
 
 export interface CredentialFormInput {
+  id?: string;
   itemType?: VaultItemType;
+  authMethod?: LoginAuthMethod;
+  ssoParentId?: string;
   serviceName: string;
   url: string;
   username: string;
@@ -121,6 +128,25 @@ export function validateCredentialFormInput(
   }
 
   if (itemType === 'login') {
+    const authMethod: LoginAuthMethod = input.authMethod ?? 'password';
+    if (authMethod === 'sso') {
+      const parentId = input.ssoParentId?.trim();
+      if (!parentId) {
+        return { valid: false, error: 'Please select a parent SSO account.' };
+      }
+      if (input.id && parentId === input.id) {
+        return {
+          valid: false,
+          error: 'An account cannot link to itself as its SSO parent.',
+        };
+      }
+      const urlCheck = normalizeUrl(input.url);
+      if (!urlCheck.valid || !urlCheck.normalizedUrl) {
+        return { valid: false, error: urlCheck.error ?? 'Invalid URL.' };
+      }
+      return { valid: true, normalizedUrl: urlCheck.normalizedUrl };
+    }
+
     if (!input.username.trim()) {
       return { valid: false, error: 'Username or email is required.' };
     }

@@ -16,12 +16,18 @@ import {
   KeyRound,
   Link2,
   Loader2,
+  Search,
   ShieldCheck,
   User,
+  Users,
   Wand2,
 } from 'lucide-react';
 import { useVault } from '@/context/VaultContext';
-import type { CredentialEntry, VaultItemType } from '@/types/security';
+import type {
+  CredentialEntry,
+  LoginAuthMethod,
+  VaultItemType,
+} from '@/types/security';
 import {
   MAX_API_KEY_LENGTH,
   MAX_PASSWORD_LENGTH,
@@ -33,6 +39,7 @@ import {
   createLocalOnlySecurityResult,
   createOfflineSecurityResult,
   OfflineSecurityCheckError,
+  runUrlOnlySecurityCheck,
   runZeroKnowledgeSecurityCheck,
 } from '@/lib/securityClient';
 import {
@@ -43,6 +50,7 @@ import {
 import { getFolderIconId } from '@/lib/folderIcons';
 import { PasswordGeneratorModal } from '@/components/PasswordGeneratorModal';
 import { SecurityResultModal } from '@/components/SecurityResultModal';
+import { ServiceLogo } from '@/components/ServiceLogo';
 
 export function CredentialForm() {
   const router = useRouter();
@@ -62,6 +70,12 @@ export function CredentialForm() {
   const [itemType, setItemType] = useState<VaultItemType>(
     editingEntry?.itemType ?? initialType
   );
+  const [authMethod, setAuthMethod] = useState<LoginAuthMethod>(
+    editingEntry?.authMethod ?? 'password'
+  );
+  const [ssoParentId, setSsoParentId] = useState(
+    editingEntry?.ssoParentId ?? ''
+  );
   const [serviceName, setServiceName] = useState(
     editingEntry?.serviceName ?? ''
   );
@@ -71,6 +85,13 @@ export function CredentialForm() {
   const [group, setGroup] = useState(editingEntry?.group ?? '');
   const [notes, setNotes] = useState(editingEntry?.notes ?? '');
   const folderIconMap = useFolderIconMap();
+
+  const parentAccountOptions = credentials.filter(
+    (c) =>
+      (c.itemType ?? 'login') === 'login' &&
+      c.authMethod !== 'sso' &&
+      c.id !== editingEntry?.id
+  );
 
   const existingGroups = Array.from(
     new Set(
@@ -95,9 +116,30 @@ export function CredentialForm() {
 
   const [groupDropdownOpen, setGroupDropdownOpen] = useState(false);
   const groupDropdownRef = useRef<HTMLDivElement>(null);
+  const [ssoDropdownOpen, setSsoDropdownOpen] = useState(false);
+  const [ssoSearch, setSsoSearch] = useState('');
+  const ssoDropdownRef = useRef<HTMLDivElement>(null);
+
+  const selectedParent = parentAccountOptions.find(
+    (p) => p.id === ssoParentId
+  );
+
+  const filteredParentAccounts = parentAccountOptions.filter((parent) => {
+    const q = ssoSearch.trim().toLowerCase();
+    if (!q) return true;
+    return (
+      parent.serviceName.toLowerCase().includes(q) ||
+      parent.username.toLowerCase().includes(q) ||
+      parent.url.toLowerCase().includes(q)
+    );
+  });
 
   useEffect(() => {
-    if (!groupDropdownOpen) return;
+    if (!ssoDropdownOpen) setSsoSearch('');
+  }, [ssoDropdownOpen]);
+
+  useEffect(() => {
+    if (!groupDropdownOpen && !ssoDropdownOpen) return;
     const handleOutside = (e: MouseEvent) => {
       if (
         groupDropdownRef.current &&
@@ -105,9 +147,18 @@ export function CredentialForm() {
       ) {
         setGroupDropdownOpen(false);
       }
+      if (
+        ssoDropdownRef.current &&
+        !ssoDropdownRef.current.contains(e.target as Node)
+      ) {
+        setSsoDropdownOpen(false);
+      }
     };
     const handleEsc = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setGroupDropdownOpen(false);
+      if (e.key === 'Escape') {
+        setGroupDropdownOpen(false);
+        setSsoDropdownOpen(false);
+      }
     };
     document.addEventListener('mousedown', handleOutside);
     window.addEventListener('keydown', handleEsc);
@@ -115,7 +166,7 @@ export function CredentialForm() {
       document.removeEventListener('mousedown', handleOutside);
       window.removeEventListener('keydown', handleEsc);
     };
-  }, [groupDropdownOpen]);
+  }, [groupDropdownOpen, ssoDropdownOpen]);
 
   const [showPassword, setShowPassword] = useState(false);
   const [generatorOpen, setGeneratorOpen] = useState(false);
@@ -128,6 +179,8 @@ export function CredentialForm() {
   useEffect(() => {
     if (!editingEntry) return;
     setItemType(editingEntry.itemType ?? 'login');
+    setAuthMethod(editingEntry.authMethod ?? 'password');
+    setSsoParentId(editingEntry.ssoParentId ?? '');
     setServiceName(editingEntry.serviceName);
     setUrl(editingEntry.url);
     setUsername(editingEntry.username);
@@ -152,11 +205,14 @@ export function CredentialForm() {
     setError(null);
 
     const validation = validateCredentialFormInput({
+      id: editingEntry?.id,
       itemType,
+      authMethod: itemType === 'login' ? authMethod : undefined,
+      ssoParentId: itemType === 'login' && authMethod === 'sso' ? ssoParentId : undefined,
       serviceName,
       url,
       username,
-      password,
+      password: itemType === 'login' && authMethod === 'sso' ? '' : password,
       notes,
     });
     if (!validation.valid) {
@@ -165,6 +221,10 @@ export function CredentialForm() {
     }
 
     const finalUrl = validation.normalizedUrl ?? '';
+    const isSsoLogin = itemType === 'login' && authMethod === 'sso';
+    const parentEntry = isSsoLogin
+      ? credentials.find((c) => c.id === ssoParentId)
+      : undefined;
 
     setSubmitting(true);
     try {
@@ -184,10 +244,9 @@ export function CredentialForm() {
         savedOffline = true;
       } else {
         try {
-          securityResult = await runZeroKnowledgeSecurityCheck(
-            password,
-            finalUrl
-          );
+          securityResult = isSsoLogin
+            ? await runUrlOnlySecurityCheck(finalUrl, parentEntry)
+            : await runZeroKnowledgeSecurityCheck(password, finalUrl);
         } catch (err) {
           if (err instanceof OfflineSecurityCheckError) {
             securityResult = createOfflineSecurityResult();
@@ -202,10 +261,12 @@ export function CredentialForm() {
         {
           id: editingEntry?.id,
           itemType,
+          authMethod: itemType === 'login' ? authMethod : undefined,
+          ssoParentId: isSsoLogin ? ssoParentId : undefined,
           serviceName,
           url: finalUrl,
           username,
-          password,
+          password: isSsoLogin ? '' : password,
           group,
           notes,
         },
@@ -268,43 +329,81 @@ export function CredentialForm() {
         className="mt-6 rounded-[4px] border border-border bg-background p-4 sm:p-6"
       >
         {/* Entry Type Selector */}
-        <div className="mb-5 border-b border-border pb-4">
-          <span className="block font-mono text-[11px] tracking-[0.04em] text-text-secondary uppercase">
-            Vault Item Type
-          </span>
-          <div className="mt-2 inline-flex flex-wrap gap-1.5 rounded-[4px] border border-border bg-background-secondary p-1">
-            {(
-              [
-                { id: 'login', label: 'Login Credential', Icon: KeyRound },
-                { id: 'api_key', label: 'API Key / Token', Icon: Code2 },
-                {
-                  id: 'recovery_codes',
-                  label: 'Recovery Codes',
-                  Icon: ShieldCheck,
-                },
-              ] as const
-            ).map(({ id, label, Icon }) => {
-              const active = itemType === id;
-              return (
-                <button
-                  key={id}
-                  type="button"
-                  onClick={() => {
-                    setItemType(id);
-                    setError(null);
-                  }}
-                  className={`inline-flex h-8 items-center gap-1.5 rounded-[2px] px-3 text-xs font-medium transition-colors ${
-                    active
-                      ? 'bg-background-inverted text-text-primary-inverted'
-                      : 'text-text-secondary hover:bg-background hover:text-text-primary'
-                  }`}
-                >
-                  <Icon className="h-3.5 w-3.5" />
-                  <span>{label}</span>
-                </button>
-              );
-            })}
+        <div className="mb-5 flex flex-wrap items-end justify-between gap-4 border-b border-border pb-4">
+          <div>
+            <span className="block font-mono text-[11px] tracking-[0.04em] text-text-secondary uppercase">
+              Vault Item Type
+            </span>
+            <div className="mt-2 inline-flex flex-wrap gap-1.5 rounded-[4px] border border-border bg-background-secondary p-1">
+              {(
+                [
+                  { id: 'login', label: 'Login Credential', Icon: KeyRound },
+                  { id: 'api_key', label: 'API Key / Token', Icon: Code2 },
+                  {
+                    id: 'recovery_codes',
+                    label: 'Recovery Codes',
+                    Icon: ShieldCheck,
+                  },
+                ] as const
+              ).map(({ id, label, Icon }) => {
+                const active = itemType === id;
+                return (
+                  <button
+                    key={id}
+                    type="button"
+                    onClick={() => {
+                      setItemType(id);
+                      setError(null);
+                    }}
+                    className={`inline-flex h-8 items-center gap-1.5 rounded-[2px] px-3 text-xs font-medium transition-colors ${
+                      active
+                        ? 'bg-background-inverted text-text-primary-inverted'
+                        : 'text-text-secondary hover:bg-background hover:text-text-primary'
+                    }`}
+                  >
+                    <Icon className="h-3.5 w-3.5" />
+                    <span>{label}</span>
+                  </button>
+                );
+              })}
+            </div>
           </div>
+
+          {itemType === 'login' && (
+            <div>
+              <span className="block font-mono text-[11px] tracking-[0.04em] text-text-secondary uppercase">
+                Sign-In Method
+              </span>
+              <div className="mt-2 inline-flex gap-1.5 rounded-[4px] border border-border bg-background-secondary p-1">
+                {(
+                  [
+                    { id: 'password', label: 'Password', Icon: KeyRound },
+                    { id: 'sso', label: 'SSO (Parent)', Icon: Users },
+                  ] as const
+                ).map(({ id, label, Icon }) => {
+                  const active = authMethod === id;
+                  return (
+                    <button
+                      key={id}
+                      type="button"
+                      onClick={() => {
+                        setAuthMethod(id);
+                        setError(null);
+                      }}
+                      className={`inline-flex h-8 items-center gap-1.5 rounded-[2px] px-3 text-xs font-medium transition-colors ${
+                        active
+                          ? 'bg-background-inverted text-text-primary-inverted'
+                          : 'text-text-secondary hover:bg-background hover:text-text-primary'
+                      }`}
+                    >
+                      <Icon className="h-3.5 w-3.5" />
+                      <span>{label}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          )}
         </div>
 
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
@@ -375,28 +474,165 @@ export function CredentialForm() {
                 ? 'Key Label / Env Var (Optional)'
                 : itemType === 'recovery_codes'
                   ? 'Account Label (Optional)'
-                  : 'Username / Email'}
+                  : authMethod === 'sso'
+                    ? 'Username / Email (Optional)'
+                    : 'Username / Email'}
             </label>
             <div className="relative mt-1.5">
               <User className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-text-faint" />
               <input
                 id="service-username"
                 type="text"
-                required={itemType === 'login'}
+                required={itemType === 'login' && authMethod !== 'sso'}
                 maxLength={256}
                 value={username}
                 onChange={(e) => setUsername(e.target.value)}
                 placeholder={
                   itemType === 'api_key'
                     ? 'e.g. OPENAI_API_KEY'
-                    : 'alex@company.com'
+                    : authMethod === 'sso'
+                      ? "Defaults to parent account's username"
+                      : 'alex@company.com'
                 }
                 className="h-10 w-full rounded-[2px] border border-border-input bg-background pr-3 pl-9 font-mono text-sm text-text-primary placeholder:text-text-faint focus:border-product-accent focus:outline-none"
               />
             </div>
           </div>
 
-          {itemType === 'recovery_codes' ? (
+          {itemType === 'login' && authMethod === 'sso' ? (
+            <div ref={ssoDropdownRef} className="relative">
+              <label
+                htmlFor="sso-parent-trigger"
+                className="block font-mono text-[11px] tracking-[0.04em] text-text-secondary uppercase"
+              >
+                Parent SSO Account
+              </label>
+              <button
+                id="sso-parent-trigger"
+                type="button"
+                aria-haspopup="listbox"
+                aria-expanded={ssoDropdownOpen}
+                onClick={() => setSsoDropdownOpen((prev) => !prev)}
+                className="mt-1.5 flex h-10 w-full items-center justify-between gap-2 overflow-hidden rounded-[2px] border border-border-input bg-background px-3 text-left text-sm transition-colors hover:border-product-accent focus:border-product-accent focus:outline-none"
+              >
+                {selectedParent ? (
+                  <span className="flex min-w-0 flex-1 items-center gap-2">
+                    <ServiceLogo
+                      url={selectedParent.url}
+                      name={selectedParent.serviceName}
+                      size="sm"
+                    />
+                    <span className="truncate font-medium text-text-primary">
+                      {selectedParent.serviceName}
+                    </span>
+                    {selectedParent.username && (
+                      <span className="truncate font-mono text-xs text-text-faint">
+                        ({selectedParent.username})
+                      </span>
+                    )}
+                  </span>
+                ) : (
+                  <span className="flex min-w-0 flex-1 items-center gap-2 text-text-faint">
+                    <Users className="h-4 w-4 shrink-0" />
+                    <span className="truncate">
+                      {parentAccountOptions.length === 0
+                        ? 'No parent accounts yet'
+                        : 'Select parent account…'}
+                    </span>
+                  </span>
+                )}
+                <ChevronDown
+                  className={`h-4 w-4 shrink-0 text-text-faint transition-transform ${
+                    ssoDropdownOpen ? 'rotate-180' : ''
+                  }`}
+                />
+              </button>
+
+              {ssoDropdownOpen && (
+                <div
+                  role="listbox"
+                  aria-label="Parent SSO accounts"
+                  className="absolute right-0 left-0 z-30 mt-1 rounded-[4px] border border-border bg-background p-1 shadow-lg"
+                >
+                  {parentAccountOptions.length > 0 && (
+                    <div className="relative border-b border-border p-1 pb-1.5">
+                      <Search className="pointer-events-none absolute top-1/2 left-3 h-3.5 w-3.5 -translate-y-1/2 text-text-faint" />
+                      <input
+                        type="search"
+                        autoFocus
+                        value={ssoSearch}
+                        onChange={(e) => setSsoSearch(e.target.value)}
+                        placeholder="Search parent account…"
+                        aria-label="Search parent SSO accounts"
+                        className="h-8 w-full rounded-[2px] border border-border-input bg-background-secondary pr-2.5 pl-8 text-xs text-text-primary placeholder:text-text-faint focus:border-product-accent focus:outline-none"
+                      />
+                    </div>
+                  )}
+
+                  <div className="max-h-56 overflow-y-auto pt-1">
+                    {parentAccountOptions.length === 0 ? (
+                      <div className="px-3 py-2.5 text-xs text-text-faint">
+                        Create a password-based login first to link SSO accounts.
+                      </div>
+                    ) : filteredParentAccounts.length === 0 ? (
+                      <div className="px-3 py-2.5 text-xs text-text-faint">
+                        No matching parent accounts.
+                      </div>
+                    ) : (
+                      filteredParentAccounts.map((parent) => {
+                        const selected = parent.id === ssoParentId;
+                        return (
+                          <button
+                            key={parent.id}
+                            type="button"
+                            role="option"
+                            aria-selected={selected}
+                            onClick={() => {
+                              setSsoParentId(parent.id);
+                              setSsoDropdownOpen(false);
+                              setError(null);
+                            }}
+                            className={`flex w-full items-center justify-between gap-2 rounded-[2px] px-2.5 py-2 text-left transition-colors ${
+                              selected
+                                ? 'bg-promo-bg text-text-primary'
+                                : 'text-text-secondary hover:bg-background-secondary hover:text-text-primary'
+                            }`}
+                          >
+                            <span className="flex min-w-0 items-center gap-2.5">
+                              <ServiceLogo
+                                url={parent.url}
+                                name={parent.serviceName}
+                                size="sm"
+                              />
+                              <span className="min-w-0">
+                                <span className="block truncate text-xs font-medium text-text-primary">
+                                  {parent.serviceName}
+                                </span>
+                                {parent.username && (
+                                  <span className="block truncate font-mono text-[11px] text-text-faint">
+                                    {parent.username}
+                                  </span>
+                                )}
+                              </span>
+                            </span>
+                            {selected && (
+                              <Check className="h-3.5 w-3.5 shrink-0 text-product-accent" />
+                            )}
+                          </button>
+                        );
+                      })
+                    )}
+                  </div>
+                </div>
+              )}
+
+              {parentAccountOptions.length === 0 && (
+                <p className="mt-1 text-[11px] text-status-warning">
+                  Create a password-based account first (e.g. Google) to link SSO accounts to it.
+                </p>
+              )}
+            </div>
+          ) : itemType === 'recovery_codes' ? (
             <div className="sm:col-span-2">
               <label
                 htmlFor="service-password"

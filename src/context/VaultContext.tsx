@@ -12,6 +12,7 @@ import type {
   AutoLockMinutes,
   CredentialEntry,
   HealthResponse,
+  LoginAuthMethod,
   SecurityResult,
   ServiceStatusState,
   ThemeMode,
@@ -28,6 +29,7 @@ import {
 } from '@/lib/cryptoVault';
 import {
   createLocalOnlySecurityResult,
+  runUrlOnlySecurityCheck,
   runZeroKnowledgeSecurityCheck,
 } from '@/lib/securityClient';
 import { validateVaultEnvelope } from '@/lib/validation';
@@ -66,6 +68,8 @@ interface VaultContextValue {
     entryInput: {
       id?: string;
       itemType?: VaultItemType;
+      authMethod?: LoginAuthMethod;
+      ssoParentId?: string;
       serviceName: string;
       url: string;
       username: string;
@@ -412,6 +416,8 @@ export function VaultProvider({ children }: { children: React.ReactNode }) {
       entryInput: {
         id?: string;
         itemType?: VaultItemType;
+        authMethod?: LoginAuthMethod;
+        ssoParentId?: string;
         serviceName: string;
         url: string;
         username: string;
@@ -429,9 +435,19 @@ export function VaultProvider({ children }: { children: React.ReactNode }) {
       if (entryInput.id) {
         const existing = credentials.find((c) => c.id === entryInput.id);
         if (existing) {
+          const nextItemType = entryInput.itemType ?? existing.itemType ?? 'login';
+          const nextAuthMethod =
+            nextItemType === 'login'
+              ? entryInput.authMethod ?? existing.authMethod ?? 'password'
+              : undefined;
           savedEntry = {
             ...existing,
-            itemType: entryInput.itemType ?? existing.itemType ?? 'login',
+            itemType: nextItemType,
+            authMethod: nextAuthMethod,
+            ssoParentId:
+              nextItemType === 'login' && nextAuthMethod === 'sso'
+                ? entryInput.ssoParentId?.trim() || undefined
+                : undefined,
             serviceName: entryInput.serviceName.trim(),
             url: entryInput.url,
             username: entryInput.username.trim(),
@@ -445,9 +461,19 @@ export function VaultProvider({ children }: { children: React.ReactNode }) {
             c.id === entryInput.id ? savedEntry! : c
           );
         } else {
+          const nextItemType = entryInput.itemType ?? 'login';
+          const nextAuthMethod =
+            nextItemType === 'login'
+              ? entryInput.authMethod ?? 'password'
+              : undefined;
           savedEntry = {
             id: entryInput.id,
-            itemType: entryInput.itemType ?? 'login',
+            itemType: nextItemType,
+            authMethod: nextAuthMethod,
+            ssoParentId:
+              nextItemType === 'login' && nextAuthMethod === 'sso'
+                ? entryInput.ssoParentId?.trim() || undefined
+                : undefined,
             serviceName: entryInput.serviceName.trim(),
             url: entryInput.url,
             username: entryInput.username.trim(),
@@ -461,9 +487,19 @@ export function VaultProvider({ children }: { children: React.ReactNode }) {
           nextList = [savedEntry, ...credentials];
         }
       } else {
+        const nextItemType = entryInput.itemType ?? 'login';
+        const nextAuthMethod =
+          nextItemType === 'login'
+            ? entryInput.authMethod ?? 'password'
+            : undefined;
         savedEntry = {
           id: `cred_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`,
-          itemType: entryInput.itemType ?? 'login',
+          itemType: nextItemType,
+          authMethod: nextAuthMethod,
+          ssoParentId:
+            nextItemType === 'login' && nextAuthMethod === 'sso'
+              ? entryInput.ssoParentId?.trim() || undefined
+              : undefined,
           serviceName: entryInput.serviceName.trim(),
           url: entryInput.url,
           username: entryInput.username.trim(),
@@ -509,10 +545,13 @@ export function VaultProvider({ children }: { children: React.ReactNode }) {
         return localResult;
       }
 
-      const result = await runZeroKnowledgeSecurityCheck(
-        entry.password,
-        entry.url
-      );
+      const parentEntry = entry.ssoParentId
+        ? credentials.find((c) => c.id === entry.ssoParentId)
+        : undefined;
+      const result =
+        entry.authMethod === 'sso'
+          ? await runUrlOnlySecurityCheck(entry.url, parentEntry)
+          : await runZeroKnowledgeSecurityCheck(entry.password, entry.url);
       const updatedEntry: CredentialEntry = {
         ...entry,
         securityResult: result,
@@ -550,6 +589,9 @@ export function VaultProvider({ children }: { children: React.ReactNode }) {
       for (let i = 0; i < currentList.length; i += 1) {
         const entry = currentList[i];
         try {
+          const parentEntry = entry.ssoParentId
+            ? currentList.find((c) => c.id === entry.ssoParentId)
+            : undefined;
           const result =
             (entry.itemType ?? 'login') !== 'login' || !entry.url.trim()
               ? createLocalOnlySecurityResult(
@@ -558,7 +600,9 @@ export function VaultProvider({ children }: { children: React.ReactNode }) {
                     : 'Local-only API key (not assessed externally).',
                   'External Safe Browsing audit skipped for local secrets.'
                 )
-              : await runZeroKnowledgeSecurityCheck(entry.password, entry.url);
+              : entry.authMethod === 'sso'
+                ? await runUrlOnlySecurityCheck(entry.url, parentEntry)
+                : await runZeroKnowledgeSecurityCheck(entry.password, entry.url);
           currentList = currentList.map((item) =>
             item.id === entry.id
               ? {
@@ -601,7 +645,17 @@ export function VaultProvider({ children }: { children: React.ReactNode }) {
 
   const deleteCredential = useCallback(
     async (id: string) => {
-      const nextList = credentials.filter((c) => c.id !== id);
+      const nextList = credentials
+        .filter((c) => c.id !== id)
+        .map((c) =>
+          c.ssoParentId === id
+            ? {
+                ...c,
+                ssoParentId: undefined,
+                updatedAt: new Date().toISOString(),
+              }
+            : c
+        );
       await persistCredentials(nextList);
       setCredentials(nextList);
       addToast('info', 'Credential deleted from encrypted vault.');
