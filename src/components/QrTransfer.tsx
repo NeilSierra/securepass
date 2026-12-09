@@ -333,11 +333,22 @@ export function QrTransfer() {
       }
       streamRef.current = stream;
       setScanning(true);
-    } catch {
+    } catch (err) {
       stopCamera();
-      setCameraError(
-        'Camera permission denied or unavailable. Upload a QR image or paste the payload below.'
-      );
+      const name = err instanceof DOMException ? err.name : '';
+      if (name === 'NotFoundError' || name === 'DevicesNotFoundError') {
+        setCameraError(
+          'No camera device found. Upload a QR image or paste the payload below.'
+        );
+      } else if (name === 'NotReadableError' || name === 'TrackStartError') {
+        setCameraError(
+          'Camera is in use by another app. Close it and retry, or upload a QR image below.'
+        );
+      } else {
+        setCameraError(
+          'Camera permission denied. Allow camera access in your browser site settings, or upload a QR image below.'
+        );
+      }
     }
   };
 
