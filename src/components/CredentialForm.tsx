@@ -115,10 +115,19 @@ export function CredentialForm() {
   );
 
   const [groupDropdownOpen, setGroupDropdownOpen] = useState(false);
+  const [groupSearch, setGroupSearch] = useState('');
   const groupDropdownRef = useRef<HTMLDivElement>(null);
   const [ssoDropdownOpen, setSsoDropdownOpen] = useState(false);
   const [ssoSearch, setSsoSearch] = useState('');
   const ssoDropdownRef = useRef<HTMLDivElement>(null);
+
+  const groupQuery = groupSearch.trim().toLowerCase();
+  const filteredExistingGroups = groupQuery
+    ? existingGroups.filter((g) => g.toLowerCase().includes(groupQuery))
+    : existingGroups;
+  const filteredStarters = groupQuery
+    ? remainingStarters.filter((g) => g.toLowerCase().includes(groupQuery))
+    : remainingStarters;
 
   const selectedParent = parentAccountOptions.find(
     (p) => p.id === ssoParentId
@@ -137,6 +146,10 @@ export function CredentialForm() {
   useEffect(() => {
     if (!ssoDropdownOpen) setSsoSearch('');
   }, [ssoDropdownOpen]);
+
+  useEffect(() => {
+    if (!groupDropdownOpen) setGroupSearch('');
+  }, [groupDropdownOpen]);
 
   useEffect(() => {
     if (!groupDropdownOpen && !ssoDropdownOpen) return;
@@ -326,6 +339,7 @@ export function CredentialForm() {
 
       <form
         onSubmit={handleSubmit}
+        autoComplete="off"
         className="mt-6 rounded-[4px] border border-border bg-background p-4 sm:p-6"
       >
         {/* Entry Type Selector */}
@@ -420,8 +434,12 @@ export function CredentialForm() {
               <Globe className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-text-faint" />
               <input
                 id="service-name"
+                name="sp-service-name"
                 type="text"
                 required
+                autoComplete="off"
+                autoCorrect="off"
+                spellCheck={false}
                 maxLength={120}
                 value={serviceName}
                 onChange={(e) => setServiceName(e.target.value)}
@@ -450,8 +468,13 @@ export function CredentialForm() {
               <Link2 className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-text-faint" />
               <input
                 id="service-url"
+                name="sp-service-url"
                 type="text"
                 required={itemType === 'login'}
+                autoComplete="off"
+                autoCorrect="off"
+                autoCapitalize="none"
+                spellCheck={false}
                 maxLength={MAX_URL_LENGTH}
                 value={url}
                 onChange={(e) => setUrl(e.target.value)}
@@ -481,8 +504,13 @@ export function CredentialForm() {
                 <User className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-text-faint" />
                 <input
                   id="service-username"
+                  name="sp-service-identifier"
                   type="text"
                   required={itemType === 'login'}
+                  autoComplete="off"
+                  autoCorrect="off"
+                  autoCapitalize="none"
+                  spellCheck={false}
                   maxLength={256}
                   value={username}
                   onChange={(e) => setUsername(e.target.value)}
@@ -673,8 +701,13 @@ export function CredentialForm() {
                 <KeyRound className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-text-faint" />
                 <input
                   id="service-password"
+                  name="sp-service-secret"
                   type={showPassword ? 'text' : 'password'}
                   required
+                  autoComplete="new-password"
+                  autoCorrect="off"
+                  autoCapitalize="none"
+                  spellCheck={false}
                   maxLength={
                     itemType === 'api_key'
                       ? MAX_API_KEY_LENGTH
@@ -717,7 +750,11 @@ export function CredentialForm() {
                 <Folder className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-text-faint" />
                 <input
                   id="service-group"
+                  name="sp-service-group"
                   type="text"
+                  autoComplete="off"
+                  autoCorrect="off"
+                  spellCheck={false}
                   maxLength={60}
                   value={group}
                   onFocus={() => setGroupDropdownOpen(true)}
@@ -749,87 +786,111 @@ export function CredentialForm() {
               <div
                 role="listbox"
                 aria-label="Credential groups"
-                className="absolute right-0 left-0 z-30 mt-1 max-h-56 overflow-y-auto rounded-[4px] border border-border bg-background p-1 shadow-lg"
+                className="absolute right-0 left-0 z-30 mt-1 rounded-[4px] border border-border bg-background p-1 shadow-lg"
               >
-                {existingGroups.length > 0 && (
-                  <>
-                    <div className="px-2.5 py-1 font-mono text-[10px] tracking-[0.04em] text-text-faint uppercase">
-                      Existing Groups
-                    </div>
-                    {existingGroups.map((g) => {
-                      const selected =
-                        group.trim().toLowerCase() === g.toLowerCase();
-                      return (
-                        <button
-                          key={g}
-                          type="button"
-                          role="option"
-                          aria-selected={selected}
-                          onClick={() => {
-                            setGroup(g);
-                            setGroupDropdownOpen(false);
-                          }}
-                          className={`flex w-full items-center justify-between rounded-[2px] px-2.5 py-1.5 text-left text-xs transition-colors ${
-                            selected
-                              ? 'bg-background-secondary font-medium text-text-primary'
-                              : 'text-text-secondary hover:bg-background-secondary hover:text-text-primary'
-                          }`}
-                        >
-                          <span className="inline-flex items-center gap-2">
-                            <FolderIconGlyph
-                              iconId={getFolderIconId(g, folderIconMap)}
-                              className="h-3.5 w-3.5 text-product-accent"
-                            />
-                            <span>{g}</span>
-                          </span>
-                          {selected && (
-                            <Check className="h-3.5 w-3.5 text-product-accent" />
-                          )}
-                        </button>
-                      );
-                    })}
-                  </>
-                )}
+                <div className="relative border-b border-border p-1 pb-1.5">
+                  <Search className="pointer-events-none absolute top-1/2 left-3 h-3.5 w-3.5 -translate-y-1/2 text-text-faint" />
+                  <input
+                    type="search"
+                    autoComplete="off"
+                    autoCorrect="off"
+                    spellCheck={false}
+                    value={groupSearch}
+                    onChange={(e) => setGroupSearch(e.target.value)}
+                    placeholder="Search folders…"
+                    aria-label="Search folders"
+                    className="h-8 w-full rounded-[2px] border border-border-input bg-background-secondary pr-2.5 pl-8 text-xs text-text-primary placeholder:text-text-faint focus:border-product-accent focus:outline-none"
+                  />
+                </div>
 
-                {remainingStarters.length > 0 && (
-                  <>
-                    <div className="mt-1 border-t border-border px-2.5 pt-2 pb-1 font-mono text-[10px] tracking-[0.04em] text-text-faint uppercase">
-                      Suggestions
+                <div className="max-h-56 overflow-y-auto pt-1">
+                  {filteredExistingGroups.length === 0 &&
+                  filteredStarters.length === 0 ? (
+                    <div className="px-3 py-2.5 text-xs text-text-faint">
+                      No matching folders.
                     </div>
-                    {remainingStarters.map((g) => {
-                      const selected =
-                        group.trim().toLowerCase() === g.toLowerCase();
-                      return (
-                        <button
-                          key={g}
-                          type="button"
-                          role="option"
-                          aria-selected={selected}
-                          onClick={() => {
-                            setGroup(g);
-                            setGroupDropdownOpen(false);
-                          }}
-                          className={`flex w-full items-center justify-between rounded-[2px] px-2.5 py-1.5 text-left text-xs transition-colors ${
-                            selected
-                              ? 'bg-background-secondary font-medium text-text-primary'
-                              : 'text-text-secondary hover:bg-background-secondary hover:text-text-primary'
-                          }`}
-                        >
-                          <span className="inline-flex items-center gap-2">
-                            <FolderIconGlyph
-                              iconId={getFolderIconId(g, folderIconMap)}
-                              className="h-3.5 w-3.5 text-text-faint"
-                            />
-                            <span>{g}</span>
-                          </span>
-                          {selected && (
-                            <Check className="h-3.5 w-3.5 text-product-accent" />
-                          )}
-                        </button>
-                      );
-                    })}
-                  </>
-                )}
+                  ) : null}
+
+                  {filteredExistingGroups.length > 0 && (
+                    <>
+                      <div className="px-2.5 py-1 font-mono text-[10px] tracking-[0.04em] text-text-faint uppercase">
+                        Existing Groups
+                      </div>
+                      {filteredExistingGroups.map((g) => {
+                        const selected =
+                          group.trim().toLowerCase() === g.toLowerCase();
+                        return (
+                          <button
+                            key={g}
+                            type="button"
+                            role="option"
+                            aria-selected={selected}
+                            onClick={() => {
+                              setGroup(g);
+                              setGroupDropdownOpen(false);
+                            }}
+                            className={`flex w-full items-center justify-between rounded-[2px] px-2.5 py-1.5 text-left text-xs transition-colors ${
+                              selected
+                                ? 'bg-background-secondary font-medium text-text-primary'
+                                : 'text-text-secondary hover:bg-background-secondary hover:text-text-primary'
+                            }`}
+                          >
+                            <span className="inline-flex items-center gap-2">
+                              <FolderIconGlyph
+                                iconId={getFolderIconId(g, folderIconMap)}
+                                className="h-3.5 w-3.5 text-product-accent"
+                              />
+                              <span>{g}</span>
+                            </span>
+                            {selected && (
+                              <Check className="h-3.5 w-3.5 text-product-accent" />
+                            )}
+                          </button>
+                        );
+                      })}
+                    </>
+                  )}
+
+                  {filteredStarters.length > 0 && (
+                    <>
+                      <div className="mt-1 border-t border-border px-2.5 pt-2 pb-1 font-mono text-[10px] tracking-[0.04em] text-text-faint uppercase">
+                        Suggestions
+                      </div>
+                      {filteredStarters.map((g) => {
+                        const selected =
+                          group.trim().toLowerCase() === g.toLowerCase();
+                        return (
+                          <button
+                            key={g}
+                            type="button"
+                            role="option"
+                            aria-selected={selected}
+                            onClick={() => {
+                              setGroup(g);
+                              setGroupDropdownOpen(false);
+                            }}
+                            className={`flex w-full items-center justify-between rounded-[2px] px-2.5 py-1.5 text-left text-xs transition-colors ${
+                              selected
+                                ? 'bg-background-secondary font-medium text-text-primary'
+                                : 'text-text-secondary hover:bg-background-secondary hover:text-text-primary'
+                            }`}
+                          >
+                            <span className="inline-flex items-center gap-2">
+                              <FolderIconGlyph
+                                iconId={getFolderIconId(g, folderIconMap)}
+                                className="h-3.5 w-3.5 text-text-faint"
+                              />
+                              <span>{g}</span>
+                            </span>
+                            {selected && (
+                              <Check className="h-3.5 w-3.5 text-product-accent" />
+                            )}
+                          </button>
+                        );
+                      })}
+                    </>
+                  )}
+                </div>
 
                 {group.trim().length > 0 && (
                   <button
