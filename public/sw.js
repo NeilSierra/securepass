@@ -7,7 +7,6 @@ const APP_SHELL_ROUTES = [
   '/vault',
   '/api-keys',
   '/recovery-codes',
-  '/qr-transfer',
   '/add',
   '/icon.png',
   '/securepass-logo.png',

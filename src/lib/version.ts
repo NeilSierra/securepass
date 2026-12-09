@@ -33,9 +33,8 @@ export const PATCH_NOTES: ReleaseNote[] = [
   {
     version: '1.3.2',
     date: '2026-12-09',
-    title: 'QR Transfer Page & Separated Secret Vaults',
+    title: 'Separated Secret Vaults & Dashboard Counters',
     changes: [
-      'Added a dedicated /qr-transfer page with Send Vault QR (requires typing CONFIRM QR + 30-second auto-hide) and Receive Vault QR (live camera scan, QR image upload, multi-part assembly, and master password decryption).',
       'Separated API Keys & Tokens (/api-keys) and Recovery Codes (/recovery-codes) into dedicated views excluded from Total Logins and Incomplete Assessments.',
       'Added dedicated Dashboard counters linking directly to /api-keys and /recovery-codes.',
     ],

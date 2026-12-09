@@ -16,7 +16,6 @@ import {
   Menu,
   Moon,
   Plus,
-  QrCode,
   ShieldCheck,
   Sun,
   X,
@@ -31,7 +30,6 @@ const NAV_LINKS = [
   { href: '/vault', label: 'Accounts Vault', icon: KeyRound },
   { href: '/api-keys', label: 'API Keys', icon: Code2 },
   { href: '/recovery-codes', label: 'Recovery Codes', icon: ShieldCheck },
-  { href: '/qr-transfer', label: 'QR Transfer', icon: QrCode },
   { href: '/add', label: 'Add Item', icon: Plus },
 ];
 
