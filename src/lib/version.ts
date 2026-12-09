@@ -1,4 +1,4 @@
-export const APP_VERSION = '1.3.0';
+export const APP_VERSION = '1.3.2';
 
 export interface ReleaseNote {
   version: string;
@@ -8,6 +8,27 @@ export interface ReleaseNote {
 }
 
 export const PATCH_NOTES: ReleaseNote[] = [
+  {
+    version: '1.3.2',
+    date: '2026-12-09',
+    title: 'QR Transfer Page & Separated Secret Vaults',
+    changes: [
+      'Added a dedicated /qr-transfer page with Send Vault QR (requires typing CONFIRM QR + 30-second auto-hide) and Receive Vault QR (live camera scan, QR image upload, multi-part assembly, and master password decryption).',
+      'Separated API Keys & Tokens (/api-keys) and Recovery Codes (/recovery-codes) into dedicated views excluded from Total Logins and Incomplete Assessments.',
+      'Added dedicated Dashboard counters linking directly to /api-keys and /recovery-codes.',
+    ],
+  },
+  {
+    version: '1.3.1',
+    date: '2026-12-09',
+    title: 'Vault Item Types, View Modes & Custom Folder Icons',
+    changes: [
+      'Added support for storing Recovery Codes (multi-line backup codes with one-click copy and Copy All) inside the encrypted vault.',
+      'Added support for storing API Keys and Tokens with optional key labels and endpoint URLs.',
+      'Added a persistent List, Grid, and Table view switcher in /vault.',
+      'Added customizable folder icons for Work, Personal, Editing, Gaming, Cloud / Dev, Finance, Security, and other categories.',
+    ],
+  },
   {
     version: '1.3.0',
     date: '2026-12-04',

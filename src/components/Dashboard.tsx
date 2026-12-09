@@ -4,6 +4,7 @@ import React, { useMemo, useState } from 'react';
 import Link from 'next/link';
 import {
   ArrowRight,
+  Code2,
   Download,
   ExternalLink,
   FileText,
@@ -11,6 +12,7 @@ import {
   Plus,
   RefreshCw,
   ShieldAlert,
+  ShieldCheck,
 } from 'lucide-react';
 import { useVault } from '@/context/VaultContext';
 import type { CredentialEntry } from '@/types/security';
@@ -31,28 +33,45 @@ export function Dashboard() {
   );
 
   const metrics = useMemo(() => {
-    const total = credentials.length;
-    const breached = credentials.filter(
+    const loginEntries = credentials.filter(
+      (c) => (c.itemType ?? 'login') === 'login'
+    );
+    const total = loginEntries.length;
+    const breached = loginEntries.filter(
       (c) => c.securityResult?.hibp.status === 'pwned'
     ).length;
-    const safe = credentials.filter(
+    const safe = loginEntries.filter(
       (c) => c.securityResult?.hibp.status === 'clean'
     ).length;
-    const unsafeUrl = credentials.filter(
+    const unsafeUrl = loginEntries.filter(
       (c) => c.securityResult?.safeBrowsing.status === 'threat_detected'
     ).length;
-    const incomplete = credentials.filter(
+    const incomplete = loginEntries.filter(
       (c) =>
         !c.securityResult ||
         c.securityResult.overallRisk === 'unknown' ||
         c.securityResult.hibp.status === 'unavailable' ||
         c.securityResult.safeBrowsing.status === 'unavailable'
     ).length;
-    const highRisk = credentials.filter(
+    const highRisk = loginEntries.filter(
       (c) => c.securityResult?.overallRisk === 'high'
     );
+    const apiKeys = credentials.filter((c) => c.itemType === 'api_key').length;
+    const recoveryCodes = credentials.filter(
+      (c) => c.itemType === 'recovery_codes'
+    ).length;
 
-    return { total, breached, safe, unsafeUrl, incomplete, highRisk };
+    return {
+      loginEntries,
+      total,
+      breached,
+      safe,
+      unsafeUrl,
+      incomplete,
+      highRisk,
+      apiKeys,
+      recoveryCodes,
+    };
   }, [credentials]);
 
   let overviewTitle = 'No credentials stored yet';
@@ -76,7 +95,9 @@ export function Dashboard() {
   }
 
   const featuredList =
-    metrics.highRisk.length > 0 ? metrics.highRisk : credentials.slice(0, 5);
+    metrics.highRisk.length > 0
+      ? metrics.highRisk
+      : metrics.loginEntries.slice(0, 5);
 
   const handleExport = async () => {
     try {
@@ -258,6 +279,36 @@ export function Dashboard() {
             <ArrowRight className="h-3.5 w-3.5 text-text-faint transition-transform group-hover:translate-x-0.5 group-hover:text-product-accent" />
           </span>
         </Link>
+
+        <div className="grid grid-cols-1 divide-y divide-border sm:grid-cols-2 sm:divide-x sm:divide-y-0">
+          <Link
+            href="/api-keys"
+            className="group flex items-center justify-between px-4 py-3 transition-colors hover:bg-background-secondary"
+          >
+            <span className="inline-flex items-center gap-2 font-mono text-[11px] tracking-[0.04em] text-text-faint uppercase">
+              <Code2 className="h-3.5 w-3.5 text-product-accent" />
+              <span>API Keys</span>
+            </span>
+            <span className="inline-flex items-center gap-2 font-mono text-sm font-medium text-text-primary">
+              <span>{metrics.apiKeys}</span>
+              <ArrowRight className="h-3.5 w-3.5 text-text-faint transition-transform group-hover:translate-x-0.5 group-hover:text-product-accent" />
+            </span>
+          </Link>
+
+          <Link
+            href="/recovery-codes"
+            className="group flex items-center justify-between px-4 py-3 transition-colors hover:bg-background-secondary"
+          >
+            <span className="inline-flex items-center gap-2 font-mono text-[11px] tracking-[0.04em] text-text-faint uppercase">
+              <ShieldCheck className="h-3.5 w-3.5 text-product-accent" />
+              <span>Recovery Codes</span>
+            </span>
+            <span className="inline-flex items-center gap-2 font-mono text-sm font-medium text-text-primary">
+              <span>{metrics.recoveryCodes}</span>
+              <ArrowRight className="h-3.5 w-3.5 text-text-faint transition-transform group-hover:translate-x-0.5 group-hover:text-product-accent" />
+            </span>
+          </Link>
+        </div>
       </div>
 
       {/* Flagged or Recent Credentials */}

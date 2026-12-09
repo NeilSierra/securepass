@@ -16,6 +16,7 @@ import type {
   ServiceStatusState,
   ThemeMode,
   ToastMessage,
+  VaultItemType,
 } from '@/types/security';
 import {
   clearStoredVault,
@@ -25,7 +26,10 @@ import {
   loadEncryptedVault,
   saveEncryptedVault,
 } from '@/lib/cryptoVault';
-import { runZeroKnowledgeSecurityCheck } from '@/lib/securityClient';
+import {
+  createLocalOnlySecurityResult,
+  runZeroKnowledgeSecurityCheck,
+} from '@/lib/securityClient';
 import { validateVaultEnvelope } from '@/lib/validation';
 
 const THEME_STORAGE_KEY = 'securepass-theme';
@@ -61,6 +65,7 @@ interface VaultContextValue {
   addOrUpdateCredential: (
     entryInput: {
       id?: string;
+      itemType?: VaultItemType;
       serviceName: string;
       url: string;
       username: string;
@@ -86,7 +91,7 @@ export function VaultProvider({ children }: { children: React.ReactNode }) {
 
   const [theme, setThemeState] = useState<ThemeMode>('light');
   const [autoLockMinutes, setAutoLockMinutesState] =
-    useState<AutoLockMinutes>(15);
+    useState<AutoLockMinutes>(5);
   const [serviceStatus, setServiceStatus] = useState<ServiceStatusState>({
     state: 'checking',
     safeBrowsingConfigured: false,
@@ -406,6 +411,7 @@ export function VaultProvider({ children }: { children: React.ReactNode }) {
     async (
       entryInput: {
         id?: string;
+        itemType?: VaultItemType;
         serviceName: string;
         url: string;
         username: string;
@@ -425,6 +431,7 @@ export function VaultProvider({ children }: { children: React.ReactNode }) {
         if (existing) {
           savedEntry = {
             ...existing,
+            itemType: entryInput.itemType ?? existing.itemType ?? 'login',
             serviceName: entryInput.serviceName.trim(),
             url: entryInput.url,
             username: entryInput.username.trim(),
@@ -440,6 +447,7 @@ export function VaultProvider({ children }: { children: React.ReactNode }) {
         } else {
           savedEntry = {
             id: entryInput.id,
+            itemType: entryInput.itemType ?? 'login',
             serviceName: entryInput.serviceName.trim(),
             url: entryInput.url,
             username: entryInput.username.trim(),
@@ -455,6 +463,7 @@ export function VaultProvider({ children }: { children: React.ReactNode }) {
       } else {
         savedEntry = {
           id: `cred_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`,
+          itemType: entryInput.itemType ?? 'login',
           serviceName: entryInput.serviceName.trim(),
           url: entryInput.url,
           username: entryInput.username.trim(),
@@ -479,6 +488,26 @@ export function VaultProvider({ children }: { children: React.ReactNode }) {
     async (id: string): Promise<SecurityResult | null> => {
       const entry = credentials.find((c) => c.id === id);
       if (!entry) return null;
+
+      if ((entry.itemType ?? 'login') !== 'login' || !entry.url.trim()) {
+        const localResult = createLocalOnlySecurityResult(
+          entry.itemType === 'recovery_codes'
+            ? 'Local-only recovery codes (not assessed externally).'
+            : 'Local-only API key (not assessed externally).',
+          'External Safe Browsing audit skipped for local secrets.'
+        );
+        const updatedEntry: CredentialEntry = {
+          ...entry,
+          securityResult: localResult,
+          updatedAt: new Date().toISOString(),
+        };
+        const nextList = credentials.map((c) =>
+          c.id === id ? updatedEntry : c
+        );
+        await persistCredentials(nextList);
+        setCredentials(nextList);
+        return localResult;
+      }
 
       const result = await runZeroKnowledgeSecurityCheck(
         entry.password,
@@ -521,10 +550,15 @@ export function VaultProvider({ children }: { children: React.ReactNode }) {
       for (let i = 0; i < currentList.length; i += 1) {
         const entry = currentList[i];
         try {
-          const result = await runZeroKnowledgeSecurityCheck(
-            entry.password,
-            entry.url
-          );
+          const result =
+            (entry.itemType ?? 'login') !== 'login' || !entry.url.trim()
+              ? createLocalOnlySecurityResult(
+                  entry.itemType === 'recovery_codes'
+                    ? 'Local-only recovery codes (not assessed externally).'
+                    : 'Local-only API key (not assessed externally).',
+                  'External Safe Browsing audit skipped for local secrets.'
+                )
+              : await runZeroKnowledgeSecurityCheck(entry.password, entry.url);
           currentList = currentList.map((item) =>
             item.id === entry.id
               ? {

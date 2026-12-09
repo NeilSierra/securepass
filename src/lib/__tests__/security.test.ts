@@ -10,6 +10,10 @@ import { generateSecurePassword } from '@/lib/passwordGenerator';
 import { matchHibpSuffix } from '@/lib/hibpClient';
 import { RateLimiter } from '@/lib/rateLimiter';
 import { createOfflineSecurityResult } from '@/lib/securityClient';
+import {
+  getDefaultFolderIconId,
+  getFolderIconId,
+} from '@/lib/folderIcons';
 import manifest from '@/app/manifest';
 
 describe('normalizeUrl', () => {
@@ -216,5 +220,45 @@ describe('isPrivateOrRestrictedHost', () => {
     for (const host of allowed) {
       expect(isPrivateOrRestrictedHost(host)).toBe(false);
     }
+  });
+});
+
+describe('v1.3.1 vault item types & folder icons', () => {
+  it('validates api_key and recovery_codes without requiring URL or username', () => {
+    const apiRes = validateCredentialFormInput({
+      itemType: 'api_key',
+      serviceName: 'OpenAI',
+      url: '',
+      username: 'OPENAI_API_KEY',
+      password: 'sk-test-1234567890',
+    });
+    expect(apiRes.valid).toBe(true);
+    expect(apiRes.normalizedUrl).toBe('');
+
+    const recRes = validateCredentialFormInput({
+      itemType: 'recovery_codes',
+      serviceName: 'GitHub 2FA',
+      url: '',
+      username: '',
+      password: '1234-5678\nabcd-efgh',
+    });
+    expect(recRes.valid).toBe(true);
+
+    const emptyRec = validateCredentialFormInput({
+      itemType: 'recovery_codes',
+      serviceName: 'GitHub 2FA',
+      url: '',
+      username: '',
+      password: '   \n  ',
+    });
+    expect(emptyRec.valid).toBe(false);
+  });
+
+  it('maps default folder icons for Work, Personal, Editing, Gaming and respects custom overrides', () => {
+    expect(getDefaultFolderIconId('Work')).toBe('briefcase');
+    expect(getDefaultFolderIconId('Personal')).toBe('user');
+    expect(getDefaultFolderIconId('Editing')).toBe('clapperboard');
+    expect(getDefaultFolderIconId('Gaming')).toBe('gamepad');
+    expect(getFolderIconId('Gaming', { gaming: 'star' })).toBe('star');
   });
 });

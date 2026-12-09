@@ -2,6 +2,8 @@ export type HIBPStatus = 'pwned' | 'clean' | 'unavailable';
 export type SafeBrowsingStatus = 'safe' | 'threat_detected' | 'unavailable';
 export type OverallRisk = 'high' | 'low' | 'unknown';
 export type VaultFilter = 'all' | 'breached' | 'safe' | 'unsafe_url' | 'incomplete';
+export type VaultItemType = 'login' | 'api_key' | 'recovery_codes';
+export type VaultViewMode = 'list' | 'grid' | 'table';
 export type ThemeMode = 'light' | 'dark';
 export type AutoLockMinutes = 0 | 5 | 15 | 30;
 
@@ -61,6 +63,7 @@ export interface SecurityCheckApiResponse {
 
 export interface CredentialEntry {
   id: string;
+  itemType?: VaultItemType;
   serviceName: string;
   url: string;
   username: string;

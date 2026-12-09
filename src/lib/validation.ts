@@ -1,6 +1,8 @@
-import type { EncryptedVaultEnvelope } from '@/types/security';
+import type { EncryptedVaultEnvelope, VaultItemType } from '@/types/security';
 
 export const MAX_PASSWORD_LENGTH = 256;
+export const MAX_API_KEY_LENGTH = 512;
+export const MAX_RECOVERY_CODES_LENGTH = 4096;
 export const MAX_URL_LENGTH = 2048;
 export const MAX_REQUEST_BODY_BYTES = 10_240;
 const HEX_PREFIX_REGEX = /^[0-9A-Fa-f]{5}$/;
@@ -95,6 +97,7 @@ export function validateSecurityCheckPayload(
 }
 
 export interface CredentialFormInput {
+  itemType?: VaultItemType;
   serviceName: string;
   url: string;
   username: string;
@@ -111,26 +114,74 @@ export interface CredentialFormValidationResult {
 export function validateCredentialFormInput(
   input: CredentialFormInput
 ): CredentialFormValidationResult {
+  const itemType: VaultItemType = input.itemType ?? 'login';
+
   if (!input.serviceName.trim()) {
     return { valid: false, error: 'Service name is required.' };
   }
-  if (!input.username.trim()) {
-    return { valid: false, error: 'Username or email is required.' };
+
+  if (itemType === 'login') {
+    if (!input.username.trim()) {
+      return { valid: false, error: 'Username or email is required.' };
+    }
+    if (!input.password) {
+      return { valid: false, error: 'Password is required.' };
+    }
+    if (input.password.length > MAX_PASSWORD_LENGTH) {
+      return {
+        valid: false,
+        error: `Password must be ${MAX_PASSWORD_LENGTH} characters or fewer.`,
+      };
+    }
+    const urlCheck = normalizeUrl(input.url);
+    if (!urlCheck.valid || !urlCheck.normalizedUrl) {
+      return { valid: false, error: urlCheck.error ?? 'Invalid URL.' };
+    }
+    return { valid: true, normalizedUrl: urlCheck.normalizedUrl };
   }
-  if (!input.password) {
-    return { valid: false, error: 'Password is required.' };
+
+  if (itemType === 'api_key') {
+    if (!input.password.trim()) {
+      return { valid: false, error: 'API key or token is required.' };
+    }
+    if (input.password.length > MAX_API_KEY_LENGTH) {
+      return {
+        valid: false,
+        error: `API key must be ${MAX_API_KEY_LENGTH} characters or fewer.`,
+      };
+    }
+    if (input.url.trim()) {
+      const urlCheck = normalizeUrl(input.url);
+      if (!urlCheck.valid || !urlCheck.normalizedUrl) {
+        return { valid: false, error: urlCheck.error ?? 'Invalid URL.' };
+      }
+      return { valid: true, normalizedUrl: urlCheck.normalizedUrl };
+    }
+    return { valid: true, normalizedUrl: '' };
   }
-  if (input.password.length > MAX_PASSWORD_LENGTH) {
+
+  // recovery_codes
+  const codes = input.password
+    .split(/\r?\n/)
+    .map((line) => line.trim())
+    .filter(Boolean);
+  if (codes.length === 0) {
+    return { valid: false, error: 'Enter at least one recovery code.' };
+  }
+  if (input.password.length > MAX_RECOVERY_CODES_LENGTH) {
     return {
       valid: false,
-      error: `Password must be ${MAX_PASSWORD_LENGTH} characters or fewer.`,
+      error: `Recovery codes must be ${MAX_RECOVERY_CODES_LENGTH} characters or fewer.`,
     };
   }
-  const urlCheck = normalizeUrl(input.url);
-  if (!urlCheck.valid || !urlCheck.normalizedUrl) {
-    return { valid: false, error: urlCheck.error ?? 'Invalid URL.' };
+  if (input.url.trim()) {
+    const urlCheck = normalizeUrl(input.url);
+    if (!urlCheck.valid || !urlCheck.normalizedUrl) {
+      return { valid: false, error: urlCheck.error ?? 'Invalid URL.' };
+    }
+    return { valid: true, normalizedUrl: urlCheck.normalizedUrl };
   }
-  return { valid: true, normalizedUrl: urlCheck.normalizedUrl };
+  return { valid: true, normalizedUrl: '' };
 }
 
 export function validateVaultEnvelope(

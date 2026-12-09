@@ -9,12 +9,15 @@ import {
   ChevronDown,
   ChevronLeft,
   Clock,
+  Code2,
   KeyRound,
   LayoutDashboard,
   Lock,
   Menu,
   Moon,
   Plus,
+  QrCode,
+  ShieldCheck,
   Sun,
   X,
 } from 'lucide-react';
@@ -25,8 +28,11 @@ import { PatchNotesModal } from '@/components/PatchNotesModal';
 
 const NAV_LINKS = [
   { href: '/', label: 'Dashboard', icon: LayoutDashboard },
-  { href: '/vault', label: 'Vault', icon: KeyRound },
-  { href: '/add', label: 'Add Credential', icon: Plus },
+  { href: '/vault', label: 'Accounts Vault', icon: KeyRound },
+  { href: '/api-keys', label: 'API Keys', icon: Code2 },
+  { href: '/recovery-codes', label: 'Recovery Codes', icon: ShieldCheck },
+  { href: '/qr-transfer', label: 'QR Transfer', icon: QrCode },
+  { href: '/add', label: 'Add Item', icon: Plus },
 ];
 
 const AUTOLOCK_OPTIONS: Array<{ value: AutoLockMinutes; label: string }> = [
@@ -184,6 +190,7 @@ export function Navbar() {
               item.href === '/'
                 ? pathname === '/'
                 : pathname.startsWith(item.href);
+            const isAddItem = item.href === '/add';
             return (
               <Link
                 key={item.href}
@@ -193,9 +200,13 @@ export function Navbar() {
                 className={`flex h-9 items-center rounded-[2px] text-sm font-medium transition-colors ${
                   isCompact ? 'justify-center px-0' : 'gap-2.5 px-3'
                 } ${
-                  isActive
-                    ? 'border border-border bg-background-secondary text-text-primary'
-                    : 'text-text-secondary hover:bg-background-secondary hover:text-text-primary'
+                  isAddItem
+                    ? `btn-wipe mt-2 bg-background-inverted text-text-primary-inverted ${
+                        isActive ? 'ring-1 ring-product-accent ring-offset-1 ring-offset-background' : ''
+                      }`
+                    : isActive
+                      ? 'border border-border bg-background-secondary text-text-primary'
+                      : 'text-text-secondary hover:bg-background-secondary hover:text-text-primary'
                 }`}
               >
                 <item.icon className="h-4 w-4 shrink-0" />

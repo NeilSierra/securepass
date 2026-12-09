@@ -10,7 +10,6 @@ import {
   Eye,
   EyeOff,
   FileText,
-  Folder,
   RefreshCw,
   Trash2,
   X,
@@ -19,6 +18,8 @@ import type { CredentialEntry } from '@/types/security';
 import { copyText } from '@/lib/clipboard';
 import { SecurityBadge } from '@/components/SecurityBadge';
 import { ServiceLogo } from '@/components/ServiceLogo';
+import { FolderIconGlyph, useFolderIconMap } from '@/components/FolderIconPicker';
+import { getFolderIconId } from '@/lib/folderIcons';
 
 interface CredentialDetailModalProps {
   entry: CredentialEntry | null;
@@ -40,9 +41,8 @@ export function CredentialDetailModal({
   onCopyToast,
 }: CredentialDetailModalProps) {
   const [revealed, setRevealed] = useState(false);
-  const [copiedField, setCopiedField] = useState<'username' | 'password' | null>(
-    null
-  );
+  const [copiedField, setCopiedField] = useState<string | null>(null);
+  const folderIconMap = useFolderIconMap();
   const copyTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const clipboardClearTimerRef = useRef<ReturnType<typeof setTimeout> | null>(
     null
@@ -74,9 +74,10 @@ export function CredentialDetailModal({
   if (!entry) return null;
 
   const handleCopy = async (
-    field: 'username' | 'password',
+    field: string,
     value: string,
-    label: string
+    label: string,
+    isSecret = false
   ) => {
     const ok = await copyText(value);
     if (ok) {
@@ -84,19 +85,28 @@ export function CredentialDetailModal({
       if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
       copyTimerRef.current = setTimeout(() => setCopiedField(null), 1800);
 
-      if (field === 'password') {
+      if (isSecret) {
         if (clipboardClearTimerRef.current) {
           clearTimeout(clipboardClearTimerRef.current);
         }
         clipboardClearTimerRef.current = setTimeout(() => {
           void copyText('');
         }, 30_000);
-        onCopyToast(true, 'Password (clipboard clears in 30s)');
+        onCopyToast(true, `${label} (clipboard clears in 30s)`);
         return;
       }
     }
     onCopyToast(ok, label);
   };
+
+  const itemType = entry.itemType ?? 'login';
+  const recoveryCodeLines =
+    itemType === 'recovery_codes'
+      ? entry.password
+          .split(/\r?\n/)
+          .map((l) => l.trim())
+          .filter(Boolean)
+      : [];
 
   return (
     <div
@@ -122,22 +132,32 @@ export function CredentialDetailModal({
                 >
                   {entry.serviceName}
                 </h2>
+                {itemType !== 'login' && (
+                  <span className="rounded-[2px] border border-border bg-promo-bg px-1.5 py-0.5 font-mono text-[10px] tracking-[0.04em] text-link uppercase">
+                    {itemType === 'api_key' ? 'API Key' : 'Recovery Codes'}
+                  </span>
+                )}
                 {entry.group && (
                   <span className="inline-flex items-center gap-1 rounded-[2px] border border-tag-border bg-background-secondary px-1.5 py-0.5 font-mono text-[10px] tracking-[0.04em] text-text-secondary uppercase">
-                    <Folder className="h-2.5 w-2.5 text-product-accent" />
+                    <FolderIconGlyph
+                      iconId={getFolderIconId(entry.group, folderIconMap)}
+                      className="h-2.5 w-2.5 text-product-accent"
+                    />
                     {entry.group}
                   </span>
                 )}
               </div>
-              <a
-                href={entry.url}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="mt-1 inline-flex max-w-full items-center gap-1 font-mono text-xs text-link hover:underline"
-              >
-                <span className="truncate">{entry.url}</span>
-                <ExternalLink className="h-3 w-3 shrink-0" />
-              </a>
+              {entry.url && (
+                <a
+                  href={entry.url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="mt-1 inline-flex max-w-full items-center gap-1 font-mono text-xs text-link hover:underline"
+                >
+                  <span className="truncate">{entry.url}</span>
+                  <ExternalLink className="h-3 w-3 shrink-0" />
+                </a>
+              )}
             </div>
           </div>
 
@@ -153,69 +173,145 @@ export function CredentialDetailModal({
 
         {/* Credentials Box */}
         <div className="mt-4 divide-y divide-border rounded-[4px] border border-border bg-background-secondary/40">
-          <div className="flex items-center justify-between gap-3 px-3.5 py-2.5">
-            <div className="min-w-0">
-              <span className="block font-mono text-[10px] tracking-[0.04em] text-text-faint uppercase">
-                Username / Email
-              </span>
-              <code className="mt-0.5 block truncate font-mono text-xs text-text-primary">
-                {entry.username}
-              </code>
-            </div>
-            <button
-              type="button"
-              onClick={() =>
-                void handleCopy('username', entry.username, 'Username')
-              }
-              aria-label="Copy username"
-              className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-[2px] border border-border bg-background text-text-secondary hover:bg-background-secondary hover:text-text-primary"
-            >
-              {copiedField === 'username' ? (
-                <Check className="h-3.5 w-3.5 text-status-success" />
-              ) : (
-                <Copy className="h-3.5 w-3.5" />
-              )}
-            </button>
-          </div>
-
-          <div className="flex items-center justify-between gap-3 px-3.5 py-2.5">
-            <div className="min-w-0">
-              <span className="block font-mono text-[10px] tracking-[0.04em] text-text-faint uppercase">
-                Password
-              </span>
-              <code className="mt-0.5 block break-all font-mono text-xs text-text-primary">
-                {revealed ? entry.password : '••••••••••••'}
-              </code>
-            </div>
-            <div className="flex shrink-0 items-center gap-1.5">
-              <button
-                type="button"
-                onClick={() => setRevealed((prev) => !prev)}
-                aria-label={revealed ? 'Hide password' : 'Reveal password'}
-                className="inline-flex h-8 w-8 items-center justify-center rounded-[2px] border border-border bg-background text-text-secondary hover:bg-background-secondary hover:text-text-primary"
-              >
-                {revealed ? (
-                  <EyeOff className="h-3.5 w-3.5" />
-                ) : (
-                  <Eye className="h-3.5 w-3.5" />
-                )}
-              </button>
+          {entry.username && (
+            <div className="flex items-center justify-between gap-3 px-3.5 py-2.5">
+              <div className="min-w-0">
+                <span className="block font-mono text-[10px] tracking-[0.04em] text-text-faint uppercase">
+                  {itemType === 'api_key'
+                    ? 'Key Label / Env Var'
+                    : itemType === 'recovery_codes'
+                      ? 'Account Label'
+                      : 'Username / Email'}
+                </span>
+                <code className="mt-0.5 block truncate font-mono text-xs text-text-primary">
+                  {entry.username}
+                </code>
+              </div>
               <button
                 type="button"
                 onClick={() =>
-                  void handleCopy('password', entry.password, 'Password')
+                  void handleCopy('username', entry.username, 'Identifier')
                 }
-                aria-label="Copy password"
-                className="inline-flex h-8 w-8 items-center justify-center rounded-[2px] border border-border bg-background text-text-secondary hover:bg-background-secondary hover:text-text-primary"
+                aria-label="Copy identifier"
+                className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-[2px] border border-border bg-background text-text-secondary hover:bg-background-secondary hover:text-text-primary"
               >
-                {copiedField === 'password' ? (
+                {copiedField === 'username' ? (
                   <Check className="h-3.5 w-3.5 text-status-success" />
                 ) : (
                   <Copy className="h-3.5 w-3.5" />
                 )}
               </button>
             </div>
-          </div>
+          )}
+
+          {itemType === 'recovery_codes' ? (
+            <div className="px-3.5 py-3">
+              <div className="flex items-center justify-between gap-2">
+                <span className="block font-mono text-[10px] tracking-[0.04em] text-text-faint uppercase">
+                  Recovery Codes ({recoveryCodeLines.length})
+                </span>
+                <div className="flex items-center gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => setRevealed((prev) => !prev)}
+                    className="inline-flex h-7 items-center gap-1 rounded-[2px] border border-border bg-background px-2 text-[11px] font-medium text-text-secondary hover:bg-background-secondary hover:text-text-primary"
+                  >
+                    {revealed ? (
+                      <>
+                        <EyeOff className="h-3 w-3" />
+                        <span>Hide</span>
+                      </>
+                    ) : (
+                      <>
+                        <Eye className="h-3 w-3" />
+                        <span>Reveal</span>
+                      </>
+                    )}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      void handleCopy(
+                        'password',
+                        entry.password,
+                        'Recovery codes',
+                        true
+                      )
+                    }
+                    className="inline-flex h-7 items-center gap-1 rounded-[2px] border border-border bg-background px-2 text-[11px] font-medium text-text-secondary hover:bg-background-secondary hover:text-text-primary"
+                  >
+                    <Copy className="h-3 w-3" />
+                    <span>Copy All</span>
+                  </button>
+                </div>
+              </div>
+              <div className="mt-2 grid grid-cols-1 gap-1.5 sm:grid-cols-2">
+                {recoveryCodeLines.map((code, idx) => (
+                  <button
+                    key={`${code}-${idx}`}
+                    type="button"
+                    onClick={() =>
+                      void handleCopy(`code_${idx}`, code, 'Recovery code', true)
+                    }
+                    className="flex items-center justify-between gap-2 rounded-[2px] border border-border bg-background px-2.5 py-1.5 text-left font-mono text-xs text-text-primary hover:border-product-accent"
+                  >
+                    <span className="truncate">
+                      {revealed ? code : '••••-••••'}
+                    </span>
+                    {copiedField === `code_${idx}` ? (
+                      <Check className="h-3 w-3 shrink-0 text-status-success" />
+                    ) : (
+                      <Copy className="h-3 w-3 shrink-0 text-text-faint" />
+                    )}
+                  </button>
+                ))}
+              </div>
+            </div>
+          ) : (
+            <div className="flex items-center justify-between gap-3 px-3.5 py-2.5">
+              <div className="min-w-0">
+                <span className="block font-mono text-[10px] tracking-[0.04em] text-text-faint uppercase">
+                  {itemType === 'api_key' ? 'API Key / Token' : 'Password'}
+                </span>
+                <code className="mt-0.5 block break-all font-mono text-xs text-text-primary">
+                  {revealed ? entry.password : '••••••••••••'}
+                </code>
+              </div>
+              <div className="flex shrink-0 items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => setRevealed((prev) => !prev)}
+                  aria-label={revealed ? 'Hide secret' : 'Reveal secret'}
+                  className="inline-flex h-8 w-8 items-center justify-center rounded-[2px] border border-border bg-background text-text-secondary hover:bg-background-secondary hover:text-text-primary"
+                >
+                  {revealed ? (
+                    <EyeOff className="h-3.5 w-3.5" />
+                  ) : (
+                    <Eye className="h-3.5 w-3.5" />
+                  )}
+                </button>
+                <button
+                  type="button"
+                  onClick={() =>
+                    void handleCopy(
+                      'password',
+                      entry.password,
+                      itemType === 'api_key' ? 'API Key' : 'Password',
+                      true
+                    )
+                  }
+                  aria-label="Copy secret"
+                  className="inline-flex h-8 w-8 items-center justify-center rounded-[2px] border border-border bg-background text-text-secondary hover:bg-background-secondary hover:text-text-primary"
+                >
+                  {copiedField === 'password' ? (
+                    <Check className="h-3.5 w-3.5 text-status-success" />
+                  ) : (
+                    <Copy className="h-3.5 w-3.5" />
+                  )}
+                </button>
+              </div>
+            </div>
+          )}
         </div>
 
         {/* Notes */}
@@ -232,39 +328,48 @@ export function CredentialDetailModal({
 
         {/* Security Status & Timestamps */}
         <div className="mt-4 rounded-[4px] border border-border bg-background-secondary/40 p-3.5">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <span className="font-mono text-[10px] tracking-[0.04em] text-text-faint uppercase">
-              Security Assessment
-            </span>
-            <button
-              type="button"
-              onClick={() => onOpenReport(entry)}
-              className="inline-flex items-center gap-1 font-mono text-[11px] font-medium text-link hover:underline"
-            >
-              <FileText className="h-3 w-3" />
-              <span>Full Report</span>
-            </button>
-          </div>
+          {itemType === 'login' ? (
+            <>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="font-mono text-[10px] tracking-[0.04em] text-text-faint uppercase">
+                  Security Assessment
+                </span>
+                <button
+                  type="button"
+                  onClick={() => onOpenReport(entry)}
+                  className="inline-flex items-center gap-1 font-mono text-[11px] font-medium text-link hover:underline"
+                >
+                  <FileText className="h-3 w-3" />
+                  <span>Full Report</span>
+                </button>
+              </div>
 
-          <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
-            <SecurityBadge
-              kind="overall"
-              status={entry.securityResult?.overallRisk}
-            />
-            <SecurityBadge
-              kind="hibp"
-              status={entry.securityResult?.hibp.status}
-            />
-            <SecurityBadge
-              kind="safebrowsing"
-              status={entry.securityResult?.safeBrowsing.status}
-            />
-          </div>
+              <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
+                <SecurityBadge
+                  kind="overall"
+                  status={entry.securityResult?.overallRisk}
+                />
+                <SecurityBadge
+                  kind="hibp"
+                  status={entry.securityResult?.hibp.status}
+                />
+                <SecurityBadge
+                  kind="safebrowsing"
+                  status={entry.securityResult?.safeBrowsing.status}
+                />
+              </div>
 
-          <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-border pt-2.5 font-mono text-[11px] text-text-faint">
-            <span>Created {new Date(entry.createdAt).toLocaleDateString()}</span>
-            <span>Updated {new Date(entry.updatedAt).toLocaleDateString()}</span>
-          </div>
+              <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-border pt-2.5 font-mono text-[11px] text-text-faint">
+                <span>Created {new Date(entry.createdAt).toLocaleDateString()}</span>
+                <span>Updated {new Date(entry.updatedAt).toLocaleDateString()}</span>
+              </div>
+            </>
+          ) : (
+            <div className="flex flex-wrap items-center justify-between gap-2 font-mono text-[11px] text-text-faint">
+              <span>Created {new Date(entry.createdAt).toLocaleDateString()}</span>
+              <span>Updated {new Date(entry.updatedAt).toLocaleDateString()}</span>
+            </div>
+          )}
         </div>
 
         {/* Footer Actions */}
@@ -279,17 +384,19 @@ export function CredentialDetailModal({
           </button>
 
           <div className="flex items-center gap-2">
-            <button
-              type="button"
-              disabled={isRechecking}
-              onClick={() => onRecheck(entry)}
-              className="inline-flex h-9 items-center gap-1.5 rounded-[2px] border border-border bg-background px-3 text-xs font-medium text-text-primary hover:bg-background-secondary disabled:opacity-50"
-            >
-              <RefreshCw
-                className={`h-3.5 w-3.5 ${isRechecking ? 'animate-spin' : ''}`}
-              />
-              <span>Recheck</span>
-            </button>
+            {itemType === 'login' && (
+              <button
+                type="button"
+                disabled={isRechecking}
+                onClick={() => onRecheck(entry)}
+                className="inline-flex h-9 items-center gap-1.5 rounded-[2px] border border-border bg-background px-3 text-xs font-medium text-text-primary hover:bg-background-secondary disabled:opacity-50"
+              >
+                <RefreshCw
+                  className={`h-3.5 w-3.5 ${isRechecking ? 'animate-spin' : ''}`}
+                />
+                <span>Recheck</span>
+              </button>
+            )}
             <Link
               href={`/add?editId=${encodeURIComponent(entry.id)}`}
               onClick={onClose}

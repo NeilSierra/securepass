@@ -10,21 +10,35 @@ import {
   ChevronLeft,
   ChevronRight,
   Download,
-  Folder,
   Layers,
+  LayoutGrid,
+  List,
   Mic,
   Plus,
   RefreshCw,
   Search,
+  Table2,
   Upload,
 } from 'lucide-react';
 import { useVault } from '@/context/VaultContext';
-import type { CredentialEntry, VaultFilter } from '@/types/security';
+import type {
+  CredentialEntry,
+  VaultFilter,
+  VaultItemType,
+  VaultViewMode,
+} from '@/types/security';
 import { SecurityResultModal } from '@/components/SecurityResultModal';
 import { CredentialDetailModal } from '@/components/CredentialDetailModal';
 import { VoiceSearchModal } from '@/components/VoiceSearchModal';
 import { ConfirmModal } from '@/components/ConfirmModal';
 import { ServiceLogo } from '@/components/ServiceLogo';
+import { SecurityBadge } from '@/components/SecurityBadge';
+import {
+  FolderIconGlyph,
+  FolderIconPicker,
+  useFolderIconMap,
+} from '@/components/FolderIconPicker';
+import { getFolderIconId } from '@/lib/folderIcons';
 
 type VaultSort = 'updated' | 'created' | 'alpha_asc' | 'alpha_desc';
 type VaultGroupBy = 'group' | 'risk';
@@ -42,6 +56,17 @@ const GROUP_OPTIONS: Array<{ id: VaultGroupBy; label: string; shortLabel: string
 ];
 
 const PAGE_SIZE = 10;
+const VIEW_STORAGE_KEY = 'securepass-vault-view';
+
+const VIEW_OPTIONS: Array<{
+  id: VaultViewMode;
+  label: string;
+  Icon: React.ComponentType<{ className?: string }>;
+}> = [
+  { id: 'list', label: 'List', Icon: List },
+  { id: 'grid', label: 'Grid', Icon: LayoutGrid },
+  { id: 'table', label: 'Table', Icon: Table2 },
+];
 
 const FILTER_OPTIONS: Array<{ id: VaultFilter; label: string }> = [
   { id: 'all', label: 'All' },
@@ -51,7 +76,41 @@ const FILTER_OPTIONS: Array<{ id: VaultFilter; label: string }> = [
   { id: 'incomplete', label: 'Incomplete' },
 ];
 
-export function Vault() {
+const SECTION_META: Record<
+  VaultItemType,
+  {
+    kicker: string;
+    title: string;
+    addLabel: string;
+    addHref: string;
+    emptyText: string;
+  }
+> = {
+  login: {
+    kicker: 'Encrypted Store',
+    title: 'Accounts Vault',
+    addLabel: 'Add Credential',
+    addHref: '/add',
+    emptyText: 'Your encrypted vault has no account credentials yet.',
+  },
+  api_key: {
+    kicker: 'Developer Secrets',
+    title: 'API Keys & Tokens',
+    addLabel: 'Add API Key',
+    addHref: '/add?type=api_key',
+    emptyText: 'No API keys or tokens stored yet.',
+  },
+  recovery_codes: {
+    kicker: '2FA Backup',
+    title: 'Recovery Codes',
+    addLabel: 'Add Recovery Codes',
+    addHref: '/add?type=recovery_codes',
+    emptyText: 'No recovery codes stored yet.',
+  },
+};
+
+export function Vault({ section = 'login' }: { section?: VaultItemType }) {
+  const sectionMeta = SECTION_META[section];
   const searchParams = useSearchParams();
   const initialFilterParam = searchParams.get('filter') as VaultFilter | null;
   const validFilter: VaultFilter = FILTER_OPTIONS.some(
@@ -72,6 +131,8 @@ export function Vault() {
   } = useVault();
 
   const [filter, setFilter] = useState<VaultFilter>(validFilter);
+  const [viewMode, setViewMode] = useState<VaultViewMode>('list');
+  const folderIconMap = useFolderIconMap();
   const [sortBy, setSortBy] = useState<VaultSort>('updated');
   const [sortOpen, setSortOpen] = useState(false);
   const sortRef = useRef<HTMLDivElement>(null);
@@ -110,6 +171,25 @@ export function Vault() {
   }, [validFilter]);
 
   useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const saved = window.localStorage.getItem(VIEW_STORAGE_KEY);
+    if (saved === 'list' || saved === 'grid' || saved === 'table') {
+      setViewMode(saved);
+    }
+  }, []);
+
+  const handleViewModeChange = (mode: VaultViewMode) => {
+    setViewMode(mode);
+    if (typeof window !== 'undefined') {
+      try {
+        window.localStorage.setItem(VIEW_STORAGE_KEY, mode);
+      } catch {
+        // Ignore storage errors
+      }
+    }
+  };
+
+  useEffect(() => {
     if (!sortOpen && !groupOpen) return;
     const handleOutside = (e: MouseEvent) => {
       if (sortRef.current && !sortRef.current.contains(e.target as Node)) {
@@ -133,9 +213,17 @@ export function Vault() {
     };
   }, [sortOpen, groupOpen]);
 
+  const sectionCredentials = useMemo(
+    () =>
+      credentials.filter(
+        (entry) => (entry.itemType ?? 'login') === section
+      ),
+    [credentials, section]
+  );
+
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
-    const matched = credentials.filter((entry) => {
+    const matched = sectionCredentials.filter((entry) => {
       if (q) {
         const matchesQuery =
           entry.serviceName.toLowerCase().includes(q) ||
@@ -145,6 +233,7 @@ export function Vault() {
         if (!matchesQuery) return false;
       }
 
+      if (section !== 'login') return true;
       const res = entry.securityResult;
       if (filter === 'breached') return res?.hibp.status === 'pwned';
       if (filter === 'safe') return res?.hibp.status === 'clean';
@@ -177,7 +266,7 @@ export function Vault() {
       }
       return b.updatedAt.localeCompare(a.updatedAt);
     });
-  }, [credentials, search, filter, sortBy]);
+  }, [sectionCredentials, section, search, filter, sortBy]);
 
   useEffect(() => {
     setCurrentPage(1);
@@ -280,27 +369,180 @@ export function Vault() {
     }
   };
 
-  const renderCredentialCard = (entry: CredentialEntry) => (
-    <button
-      key={entry.id}
-      type="button"
-      onClick={() => setDetailEntryId(entry.id)}
-      className="group flex w-full items-center justify-between gap-3 rounded-[4px] border border-border bg-background px-3.5 py-2.5 text-left transition-colors hover:border-border-input hover:bg-background-secondary/50"
-    >
-      <div className="flex min-w-0 flex-1 items-center gap-3">
-        <ServiceLogo url={entry.url} name={entry.serviceName} size="md" />
-        <div className="min-w-0 flex-1">
-          <h2 className="truncate text-sm font-medium text-text-primary">
-            {entry.serviceName}
-          </h2>
-          <p className="truncate font-mono text-xs text-text-secondary">
-            {entry.username}
-          </p>
-        </div>
-      </div>
+  const getEntryTypeLabel = (entry: CredentialEntry): string | null => {
+    if (entry.itemType === 'api_key') return 'API Key';
+    if (entry.itemType === 'recovery_codes') return 'Recovery';
+    return null;
+  };
 
-      <ChevronRight className="h-4 w-4 shrink-0 text-text-faint transition-transform group-hover:translate-x-0.5 group-hover:text-product-accent" />
-    </button>
+  const getEntrySubtitle = (entry: CredentialEntry): string => {
+    if (entry.username?.trim()) return entry.username;
+    if (entry.itemType === 'recovery_codes') {
+      const count = entry.password
+        .split(/\r?\n/)
+        .map((l) => l.trim())
+        .filter(Boolean).length;
+      return `${count} recovery ${count === 1 ? 'code' : 'codes'}`;
+    }
+    if (entry.itemType === 'api_key') return 'API Key / Token';
+    return entry.url || '—';
+  };
+
+  const renderCredentialCard = (entry: CredentialEntry) => {
+    const typeLabel = getEntryTypeLabel(entry);
+    return (
+      <button
+        key={entry.id}
+        type="button"
+        onClick={() => setDetailEntryId(entry.id)}
+        className="group flex w-full items-center justify-between gap-3 rounded-[4px] border border-border bg-background px-3.5 py-2.5 text-left transition-colors hover:border-border-input hover:bg-background-secondary/50"
+      >
+        <div className="flex min-w-0 flex-1 items-center gap-3">
+          <ServiceLogo url={entry.url} name={entry.serviceName} size="md" />
+          <div className="min-w-0 flex-1">
+            <div className="flex items-center gap-2">
+              <h2 className="truncate text-sm font-medium text-text-primary">
+                {entry.serviceName}
+              </h2>
+              {typeLabel && (
+                <span className="shrink-0 rounded-[2px] border border-border bg-promo-bg px-1.5 py-0.5 font-mono text-[10px] tracking-[0.04em] text-link uppercase">
+                  {typeLabel}
+                </span>
+              )}
+            </div>
+            <p className="truncate font-mono text-xs text-text-secondary">
+              {getEntrySubtitle(entry)}
+            </p>
+          </div>
+        </div>
+
+        <ChevronRight className="h-4 w-4 shrink-0 text-text-faint transition-transform group-hover:translate-x-0.5 group-hover:text-product-accent" />
+      </button>
+    );
+  };
+
+  const renderCredentialGridCard = (entry: CredentialEntry) => {
+    const typeLabel = getEntryTypeLabel(entry);
+    const risk = entry.securityResult?.overallRisk ?? 'unknown';
+    return (
+      <button
+        key={entry.id}
+        type="button"
+        onClick={() => setDetailEntryId(entry.id)}
+        className="group flex flex-col justify-between gap-3 rounded-[4px] border border-border bg-background p-3.5 text-left transition-colors hover:border-border-input hover:bg-background-secondary/50"
+      >
+        <div className="flex items-start justify-between gap-2">
+          <div className="flex min-w-0 items-center gap-2.5">
+            <ServiceLogo url={entry.url} name={entry.serviceName} size="md" />
+            <div className="min-w-0">
+              <h2 className="truncate text-sm font-medium text-text-primary">
+                {entry.serviceName}
+              </h2>
+              <p className="truncate font-mono text-xs text-text-secondary">
+                {getEntrySubtitle(entry)}
+              </p>
+            </div>
+          </div>
+          <ChevronRight className="h-4 w-4 shrink-0 text-text-faint transition-transform group-hover:translate-x-0.5 group-hover:text-product-accent" />
+        </div>
+
+        <div className="flex flex-wrap items-center justify-between gap-1.5 border-t border-border pt-2.5">
+          <div className="flex flex-wrap items-center gap-1.5">
+            {section === 'login' && (
+              <SecurityBadge kind="overall" status={risk} />
+            )}
+            {typeLabel && (
+              <span className="rounded-[2px] border border-border bg-promo-bg px-1.5 py-0.5 font-mono text-[10px] tracking-[0.04em] text-link uppercase">
+                {typeLabel}
+              </span>
+            )}
+          </div>
+          {entry.group && (
+            <span className="inline-flex items-center gap-1 rounded-[2px] border border-border bg-background-secondary px-1.5 py-0.5 font-mono text-[10px] text-text-secondary">
+              <FolderIconGlyph
+                iconId={getFolderIconId(entry.group, folderIconMap)}
+                className="h-2.5 w-2.5 text-product-accent"
+              />
+              <span className="max-w-[90px] truncate">{entry.group}</span>
+            </span>
+          )}
+        </div>
+      </button>
+    );
+  };
+
+  const renderSectionTable = (items: CredentialEntry[]) => (
+    <div className="overflow-x-auto rounded-[4px] border border-border bg-background">
+      <table className="w-full min-w-[640px] border-collapse text-left text-xs">
+        <thead>
+          <tr className="border-b border-border bg-background-secondary font-mono text-[10px] tracking-[0.04em] text-text-faint uppercase">
+            <th className="px-3.5 py-2.5 font-medium">Service</th>
+            <th className="px-3 py-2.5 font-medium">Type</th>
+            <th className="px-3 py-2.5 font-medium">Identifier</th>
+            <th className="px-3 py-2.5 font-medium">Folder</th>
+            {section === 'login' && (
+              <th className="px-3 py-2.5 font-medium">Risk</th>
+            )}
+            <th className="px-3.5 py-2.5 text-right font-medium">Updated</th>
+          </tr>
+        </thead>
+        <tbody className="divide-y divide-border">
+          {items.map((entry) => {
+            const typeLabel = getEntryTypeLabel(entry) ?? 'Login';
+            const risk = entry.securityResult?.overallRisk ?? 'unknown';
+            return (
+              <tr
+                key={entry.id}
+                onClick={() => setDetailEntryId(entry.id)}
+                className="cursor-pointer transition-colors hover:bg-background-secondary/60"
+              >
+                <td className="px-3.5 py-2.5">
+                  <div className="flex items-center gap-2.5">
+                    <ServiceLogo
+                      url={entry.url}
+                      name={entry.serviceName}
+                      size="sm"
+                    />
+                    <span className="font-medium text-text-primary">
+                      {entry.serviceName}
+                    </span>
+                  </div>
+                </td>
+                <td className="px-3 py-2.5">
+                  <span className="rounded-[2px] border border-border bg-background-secondary px-1.5 py-0.5 font-mono text-[10px] text-text-secondary uppercase">
+                    {typeLabel}
+                  </span>
+                </td>
+                <td className="max-w-[200px] truncate px-3 py-2.5 font-mono text-text-secondary">
+                  {getEntrySubtitle(entry)}
+                </td>
+                <td className="px-3 py-2.5">
+                  {entry.group ? (
+                    <span className="inline-flex items-center gap-1 font-mono text-[11px] text-text-secondary">
+                      <FolderIconGlyph
+                        iconId={getFolderIconId(entry.group, folderIconMap)}
+                        className="h-3 w-3 text-product-accent"
+                      />
+                      <span>{entry.group}</span>
+                    </span>
+                  ) : (
+                    <span className="text-text-faint">—</span>
+                  )}
+                </td>
+                {section === 'login' && (
+                  <td className="px-3 py-2.5">
+                    <SecurityBadge kind="overall" status={risk} />
+                  </td>
+                )}
+                <td className="px-3.5 py-2.5 text-right font-mono text-[11px] text-text-faint">
+                  {new Date(entry.updatedAt).toLocaleDateString()}
+                </td>
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
+    </div>
   );
 
   return (
@@ -309,19 +551,19 @@ export function Vault() {
       <div className="flex flex-col gap-4 border-b border-border pb-5">
         <div>
           <span className="font-mono text-[11px] tracking-[0.04em] text-link uppercase">
-            Encrypted Store
+            {sectionMeta.kicker}
           </span>
           <div className="mt-1 flex flex-wrap items-center gap-2.5">
             <h1 className="whitespace-nowrap text-2xl font-medium tracking-[-0.02em] text-text-primary sm:text-3xl">
-              Password Vault
+              {sectionMeta.title}
             </h1>
             <span
               aria-label="Vault credential count"
               className="inline-flex h-6 shrink-0 items-center whitespace-nowrap rounded-[2px] border border-border bg-background-secondary px-2 font-mono text-xs font-medium text-text-secondary"
             >
-              {filtered.length === credentials.length
-                ? `${credentials.length} ${credentials.length === 1 ? 'entry' : 'entries'}`
-                : `${filtered.length} of ${credentials.length}`}
+              {filtered.length === sectionCredentials.length
+                ? `${sectionCredentials.length} ${sectionCredentials.length === 1 ? 'entry' : 'entries'}`
+                : `${filtered.length} of ${sectionCredentials.length}`}
             </span>
           </div>
         </div>
@@ -329,22 +571,24 @@ export function Vault() {
         <div className="flex w-full flex-wrap items-center gap-2">
           {credentials.length > 0 && (
             <>
-              <button
-                type="button"
-                disabled={auditProgress.active}
-                onClick={() => void runFullAudit()}
-                title="Run full vault audit"
-                className="inline-flex h-9 flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-[2px] border border-border bg-background px-3 text-xs font-medium text-text-primary hover:bg-background-secondary disabled:opacity-60 sm:flex-initial"
-              >
-                <RefreshCw
-                  className={`h-3.5 w-3.5 ${auditProgress.active ? 'animate-spin' : ''}`}
-                />
-                <span>
-                  {auditProgress.active
-                    ? `${auditProgress.completed}/${auditProgress.total}`
-                    : 'Audit All'}
-                </span>
-              </button>
+              {section === 'login' && (
+                <button
+                  type="button"
+                  disabled={auditProgress.active}
+                  onClick={() => void runFullAudit()}
+                  title="Run full vault audit"
+                  className="inline-flex h-9 flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-[2px] border border-border bg-background px-3 text-xs font-medium text-text-primary hover:bg-background-secondary disabled:opacity-60 sm:flex-initial"
+                >
+                  <RefreshCw
+                    className={`h-3.5 w-3.5 ${auditProgress.active ? 'animate-spin' : ''}`}
+                  />
+                  <span>
+                    {auditProgress.active
+                      ? `${auditProgress.completed}/${auditProgress.total}`
+                      : 'Audit All'}
+                  </span>
+                </button>
+              )}
               <button
                 type="button"
                 onClick={() => void exportVault()}
@@ -375,11 +619,11 @@ export function Vault() {
           </button>
 
           <Link
-            href="/add"
+            href={sectionMeta.addHref}
             className="btn-wipe inline-flex h-9 w-full items-center justify-center gap-1.5 whitespace-nowrap rounded-[2px] bg-background-inverted px-4 text-xs font-medium text-text-primary-inverted sm:ml-auto sm:w-auto"
           >
             <Plus className="h-3.5 w-3.5" />
-            <span>Add Credential</span>
+            <span>{sectionMeta.addLabel}</span>
           </Link>
         </div>
       </div>
@@ -528,24 +772,59 @@ export function Vault() {
           </div>
         </div>
 
-        <div className="flex flex-nowrap items-center gap-1.5 overflow-x-auto rounded-b-[4px] bg-background-secondary p-2 sm:flex-wrap sm:overflow-visible">
-          {FILTER_OPTIONS.map((opt) => {
-            const active = filter === opt.id;
-            return (
-              <button
-                key={opt.id}
-                type="button"
-                onClick={() => setFilter(opt.id)}
-                className={`h-8 shrink-0 whitespace-nowrap rounded-[2px] border px-2.5 font-mono text-[11px] tracking-[0.04em] uppercase transition-colors ${
-                  active
-                    ? 'border-text-primary bg-background-inverted text-text-primary-inverted'
-                    : 'border-transparent text-text-secondary hover:border-border hover:bg-background hover:text-text-primary'
-                }`}
-              >
-                {opt.label}
-              </button>
-            );
-          })}
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-b-[4px] bg-background-secondary p-2">
+          {section !== 'login' ? (
+            <span className="px-2 font-mono text-[11px] tracking-[0.04em] text-text-faint uppercase">
+              Stored locally in encrypted vault
+            </span>
+          ) : (
+            <div className="flex flex-nowrap items-center gap-1.5 overflow-x-auto sm:flex-wrap sm:overflow-visible">
+              {FILTER_OPTIONS.map((opt) => {
+                const active = filter === opt.id;
+                return (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    onClick={() => setFilter(opt.id)}
+                    className={`h-8 shrink-0 whitespace-nowrap rounded-[2px] border px-2.5 font-mono text-[11px] tracking-[0.04em] uppercase transition-colors ${
+                      active
+                        ? 'border-text-primary bg-background-inverted text-text-primary-inverted'
+                        : 'border-transparent text-text-secondary hover:border-border hover:bg-background hover:text-text-primary'
+                    }`}
+                  >
+                    {opt.label}
+                  </button>
+                );
+              })}
+            </div>
+          )}
+
+          <div
+            role="group"
+            aria-label="Vault view mode"
+            className="inline-flex shrink-0 items-center gap-0.5 rounded-[2px] border border-border bg-background p-0.5"
+          >
+            {VIEW_OPTIONS.map(({ id, label, Icon }) => {
+              const active = viewMode === id;
+              return (
+                <button
+                  key={id}
+                  type="button"
+                  onClick={() => handleViewModeChange(id)}
+                  aria-pressed={active}
+                  title={`${label} view`}
+                  className={`inline-flex h-7 items-center gap-1 rounded-[2px] px-2 font-mono text-[11px] transition-colors ${
+                    active
+                      ? 'bg-background-inverted text-text-primary-inverted'
+                      : 'text-text-secondary hover:bg-background-secondary hover:text-text-primary'
+                  }`}
+                >
+                  <Icon className="h-3.5 w-3.5" />
+                  <span className="hidden sm:inline">{label}</span>
+                </button>
+              );
+            })}
+          </div>
         </div>
       </div>
 
@@ -553,17 +832,17 @@ export function Vault() {
       {filtered.length === 0 ? (
         <div className="mt-6 rounded-[4px] border border-border bg-background-secondary p-10 text-center">
           <p className="text-sm text-text-secondary">
-            {credentials.length === 0
-              ? 'Your encrypted vault has no entries yet.'
-              : 'No credentials match the current search or filter.'}
+            {sectionCredentials.length === 0
+              ? sectionMeta.emptyText
+              : 'No items match the current search or filter.'}
           </p>
-          {credentials.length === 0 && (
+          {sectionCredentials.length === 0 && (
             <Link
-              href="/add"
+              href={sectionMeta.addHref}
               className="btn-wipe mt-4 inline-flex h-9 items-center gap-1.5 rounded-[2px] bg-background-inverted px-4 text-xs font-medium text-text-primary-inverted"
             >
               <Plus className="h-3.5 w-3.5" />
-              <span>Add Credential</span>
+              <span>{sectionMeta.addLabel}</span>
             </Link>
           )}
         </div>
@@ -573,25 +852,34 @@ export function Vault() {
             const isSectionCollapsed = collapsedGroups.has(section.key);
             return (
               <div key={section.key}>
-                <button
-                  type="button"
-                  aria-expanded={!isSectionCollapsed}
-                  onClick={() => toggleGroupCollapsed(section.key)}
-                  className="flex w-full items-center justify-between border-b border-border pb-2 text-left"
-                >
-                  <span className="inline-flex items-center gap-2 font-mono text-xs font-medium tracking-[0.04em] text-text-primary uppercase">
-                    <ChevronDown
-                      className={`h-3.5 w-3.5 text-text-faint transition-transform duration-200 ease-[cubic-bezier(0.2,0.8,0.2,1)] ${
-                        isSectionCollapsed ? '-rotate-90' : 'rotate-0'
-                      }`}
-                    />
-                    <Folder className="h-3.5 w-3.5 text-product-accent" />
-                    <span>{section.label}</span>
-                  </span>
+                <div className="flex w-full items-center justify-between gap-2 border-b border-border pb-2">
+                  <div className="flex items-center gap-2">
+                    {groupBy === 'group' && section.label !== 'Ungrouped' ? (
+                      <FolderIconPicker groupName={section.label} />
+                    ) : (
+                      <FolderIconGlyph
+                        iconId={getFolderIconId(section.label, folderIconMap)}
+                        className="h-3.5 w-3.5 text-product-accent"
+                      />
+                    )}
+                    <button
+                      type="button"
+                      aria-expanded={!isSectionCollapsed}
+                      onClick={() => toggleGroupCollapsed(section.key)}
+                      className="inline-flex items-center gap-1.5 text-left font-mono text-xs font-medium tracking-[0.04em] text-text-primary uppercase hover:text-product-accent"
+                    >
+                      <ChevronDown
+                        className={`h-3.5 w-3.5 text-text-faint transition-transform duration-200 ease-[cubic-bezier(0.2,0.8,0.2,1)] ${
+                          isSectionCollapsed ? '-rotate-90' : 'rotate-0'
+                        }`}
+                      />
+                      <span>{section.label}</span>
+                    </button>
+                  </div>
                   <span className="rounded-[2px] border border-border bg-background-secondary px-2 py-0.5 font-mono text-[11px] text-text-secondary">
                     {section.items.length}
                   </span>
-                </button>
+                </div>
 
                 <div
                   aria-hidden={isSectionCollapsed}
@@ -602,9 +890,21 @@ export function Vault() {
                   }`}
                 >
                   <div className="overflow-hidden">
-                    <div className="space-y-2.5 pt-3 pb-1">
-                      {section.items.map(renderCredentialCard)}
-                    </div>
+                    {viewMode === 'list' && (
+                      <div className="space-y-2.5 pt-3 pb-1">
+                        {section.items.map(renderCredentialCard)}
+                      </div>
+                    )}
+                    {viewMode === 'grid' && (
+                      <div className="grid grid-cols-1 gap-3 pt-3 pb-1 sm:grid-cols-2 lg:grid-cols-3">
+                        {section.items.map(renderCredentialGridCard)}
+                      </div>
+                    )}
+                    {viewMode === 'table' && (
+                      <div className="pt-3 pb-1">
+                        {renderSectionTable(section.items)}
+                      </div>
+                    )}
                   </div>
                 </div>
               </div>

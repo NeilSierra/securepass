@@ -1,10 +1,13 @@
-const VERSION = '1.3.0';
+const VERSION = '1.3.2';
 const SHELL_CACHE = `securepass-shell-v${VERSION}`;
 const STATIC_CACHE = `securepass-static-v${VERSION}`;
 
 const APP_SHELL_ROUTES = [
   '/',
   '/vault',
+  '/api-keys',
+  '/recovery-codes',
+  '/qr-transfer',
   '/add',
   '/icon.png',
   '/securepass-logo.png',

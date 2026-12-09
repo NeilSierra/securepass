@@ -7,6 +7,7 @@ import {
   ArrowLeft,
   Check,
   ChevronDown,
+  Code2,
   Eye,
   EyeOff,
   FileText,
@@ -20,17 +21,26 @@ import {
   Wand2,
 } from 'lucide-react';
 import { useVault } from '@/context/VaultContext';
-import type { CredentialEntry } from '@/types/security';
+import type { CredentialEntry, VaultItemType } from '@/types/security';
 import {
+  MAX_API_KEY_LENGTH,
   MAX_PASSWORD_LENGTH,
+  MAX_RECOVERY_CODES_LENGTH,
   MAX_URL_LENGTH,
   validateCredentialFormInput,
 } from '@/lib/validation';
 import {
+  createLocalOnlySecurityResult,
   createOfflineSecurityResult,
   OfflineSecurityCheckError,
   runZeroKnowledgeSecurityCheck,
 } from '@/lib/securityClient';
+import {
+  FolderIconGlyph,
+  FolderIconPicker,
+  useFolderIconMap,
+} from '@/components/FolderIconPicker';
+import { getFolderIconId } from '@/lib/folderIcons';
 import { PasswordGeneratorModal } from '@/components/PasswordGeneratorModal';
 import { SecurityResultModal } from '@/components/SecurityResultModal';
 
@@ -38,12 +48,20 @@ export function CredentialForm() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const editId = searchParams.get('editId');
+  const typeParam = searchParams.get('type');
+  const initialType: VaultItemType =
+    typeParam === 'api_key' || typeParam === 'recovery_codes'
+      ? typeParam
+      : 'login';
 
   const { credentials, addOrUpdateCredential, addToast } = useVault();
   const editingEntry = editId
     ? credentials.find((c) => c.id === editId) ?? null
     : null;
 
+  const [itemType, setItemType] = useState<VaultItemType>(
+    editingEntry?.itemType ?? initialType
+  );
   const [serviceName, setServiceName] = useState(
     editingEntry?.serviceName ?? ''
   );
@@ -52,6 +70,7 @@ export function CredentialForm() {
   const [password, setPassword] = useState(editingEntry?.password ?? '');
   const [group, setGroup] = useState(editingEntry?.group ?? '');
   const [notes, setNotes] = useState(editingEntry?.notes ?? '');
+  const folderIconMap = useFolderIconMap();
 
   const existingGroups = Array.from(
     new Set(
@@ -61,7 +80,15 @@ export function CredentialForm() {
     )
   ).sort((a, b) => a.localeCompare(b, undefined, { sensitivity: 'base' }));
 
-  const starterGroups = ['Work', 'Personal', 'Finance', 'Cloud / Dev', 'Social'];
+  const starterGroups = [
+    'Work',
+    'Personal',
+    'Editing',
+    'Gaming',
+    'Finance',
+    'Cloud / Dev',
+    'Social',
+  ];
   const remainingStarters = starterGroups.filter(
     (s) => !existingGroups.some((e) => e.toLowerCase() === s.toLowerCase())
   );
@@ -100,6 +127,7 @@ export function CredentialForm() {
 
   useEffect(() => {
     if (!editingEntry) return;
+    setItemType(editingEntry.itemType ?? 'login');
     setServiceName(editingEntry.serviceName);
     setUrl(editingEntry.url);
     setUsername(editingEntry.username);
@@ -124,30 +152,41 @@ export function CredentialForm() {
     setError(null);
 
     const validation = validateCredentialFormInput({
+      itemType,
       serviceName,
       url,
       username,
       password,
       notes,
     });
-    if (!validation.valid || !validation.normalizedUrl) {
+    if (!validation.valid) {
       setError(validation.error ?? 'Please check your input.');
       return;
     }
+
+    const finalUrl = validation.normalizedUrl ?? '';
 
     setSubmitting(true);
     try {
       let securityResult;
       let savedOffline = false;
+      const isLocalOnly = itemType !== 'login';
 
-      if (typeof navigator !== 'undefined' && !navigator.onLine) {
+      if (isLocalOnly) {
+        securityResult = createLocalOnlySecurityResult(
+          itemType === 'recovery_codes'
+            ? 'Local-only recovery codes (not assessed externally).'
+            : 'Local-only API key (not assessed externally).',
+          'External Safe Browsing audit skipped for local secrets.'
+        );
+      } else if (typeof navigator !== 'undefined' && !navigator.onLine) {
         securityResult = createOfflineSecurityResult();
         savedOffline = true;
       } else {
         try {
           securityResult = await runZeroKnowledgeSecurityCheck(
             password,
-            validation.normalizedUrl
+            finalUrl
           );
         } catch (err) {
           if (err instanceof OfflineSecurityCheckError) {
@@ -162,8 +201,9 @@ export function CredentialForm() {
       const saved = await addOrUpdateCredential(
         {
           id: editingEntry?.id,
+          itemType,
           serviceName,
-          url: validation.normalizedUrl,
+          url: finalUrl,
           username,
           password,
           group,
@@ -177,10 +217,21 @@ export function CredentialForm() {
         savedOffline
           ? `Saved ${saved.serviceName} offline. Live security check skipped until back online.`
           : editingEntry
-            ? `Updated ${saved.serviceName} and refreshed security audit.`
+            ? `Updated ${saved.serviceName} in encrypted vault.`
             : `Saved ${saved.serviceName} to encrypted vault.`
       );
-      setCompletedEntry(saved);
+      const sectionHref =
+        itemType === 'recovery_codes'
+          ? '/recovery-codes'
+          : itemType === 'api_key'
+            ? '/api-keys'
+            : '/vault';
+
+      if (isLocalOnly) {
+        router.push(sectionHref);
+      } else {
+        setCompletedEntry(saved);
+      }
     } catch (err) {
       setError(
         err instanceof Error
@@ -216,13 +267,55 @@ export function CredentialForm() {
         onSubmit={handleSubmit}
         className="mt-6 rounded-[4px] border border-border bg-background p-4 sm:p-6"
       >
+        {/* Entry Type Selector */}
+        <div className="mb-5 border-b border-border pb-4">
+          <span className="block font-mono text-[11px] tracking-[0.04em] text-text-secondary uppercase">
+            Vault Item Type
+          </span>
+          <div className="mt-2 inline-flex flex-wrap gap-1.5 rounded-[4px] border border-border bg-background-secondary p-1">
+            {(
+              [
+                { id: 'login', label: 'Login Credential', Icon: KeyRound },
+                { id: 'api_key', label: 'API Key / Token', Icon: Code2 },
+                {
+                  id: 'recovery_codes',
+                  label: 'Recovery Codes',
+                  Icon: ShieldCheck,
+                },
+              ] as const
+            ).map(({ id, label, Icon }) => {
+              const active = itemType === id;
+              return (
+                <button
+                  key={id}
+                  type="button"
+                  onClick={() => {
+                    setItemType(id);
+                    setError(null);
+                  }}
+                  className={`inline-flex h-8 items-center gap-1.5 rounded-[2px] px-3 text-xs font-medium transition-colors ${
+                    active
+                      ? 'bg-background-inverted text-text-primary-inverted'
+                      : 'text-text-secondary hover:bg-background hover:text-text-primary'
+                  }`}
+                >
+                  <Icon className="h-3.5 w-3.5" />
+                  <span>{label}</span>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <div>
             <label
               htmlFor="service-name"
               className="block font-mono text-[11px] tracking-[0.04em] text-text-secondary uppercase"
             >
-              Service Name
+              {itemType === 'api_key'
+                ? 'Provider / Service Name'
+                : 'Service Name'}
             </label>
             <div className="relative mt-1.5">
               <Globe className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-text-faint" />
@@ -233,7 +326,13 @@ export function CredentialForm() {
                 maxLength={120}
                 value={serviceName}
                 onChange={(e) => setServiceName(e.target.value)}
-                placeholder="e.g. GitHub, Stripe"
+                placeholder={
+                  itemType === 'api_key'
+                    ? 'e.g. OpenAI, Stripe, GitHub PAT'
+                    : itemType === 'recovery_codes'
+                      ? 'e.g. Google Account, GitHub 2FA'
+                      : 'e.g. GitHub, Stripe'
+                }
                 className="h-10 w-full rounded-[2px] border border-border-input bg-background pr-3 pl-9 text-sm text-text-primary placeholder:text-text-faint focus:border-product-accent focus:outline-none"
               />
             </div>
@@ -244,18 +343,24 @@ export function CredentialForm() {
               htmlFor="service-url"
               className="block font-mono text-[11px] tracking-[0.04em] text-text-secondary uppercase"
             >
-              Website URL
+              {itemType === 'login'
+                ? 'Website URL'
+                : 'Website / Endpoint URL (Optional)'}
             </label>
             <div className="relative mt-1.5">
               <Link2 className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-text-faint" />
               <input
                 id="service-url"
                 type="text"
-                required
+                required={itemType === 'login'}
                 maxLength={MAX_URL_LENGTH}
                 value={url}
                 onChange={(e) => setUrl(e.target.value)}
-                placeholder="https://github.com/login"
+                placeholder={
+                  itemType === 'api_key'
+                    ? 'https://api.example.com (optional)'
+                    : 'https://github.com/login'
+                }
                 className="h-10 w-full rounded-[2px] border border-border-input bg-background pr-3 pl-9 font-mono text-sm text-text-primary placeholder:text-text-faint focus:border-product-accent focus:outline-none"
               />
             </div>
@@ -266,102 +371,144 @@ export function CredentialForm() {
               htmlFor="service-username"
               className="block font-mono text-[11px] tracking-[0.04em] text-text-secondary uppercase"
             >
-              Username / Email
+              {itemType === 'api_key'
+                ? 'Key Label / Env Var (Optional)'
+                : itemType === 'recovery_codes'
+                  ? 'Account Label (Optional)'
+                  : 'Username / Email'}
             </label>
             <div className="relative mt-1.5">
               <User className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-text-faint" />
               <input
                 id="service-username"
                 type="text"
-                required
+                required={itemType === 'login'}
                 maxLength={256}
                 value={username}
                 onChange={(e) => setUsername(e.target.value)}
-                placeholder="alex@company.com"
+                placeholder={
+                  itemType === 'api_key'
+                    ? 'e.g. OPENAI_API_KEY'
+                    : 'alex@company.com'
+                }
                 className="h-10 w-full rounded-[2px] border border-border-input bg-background pr-3 pl-9 font-mono text-sm text-text-primary placeholder:text-text-faint focus:border-product-accent focus:outline-none"
               />
             </div>
           </div>
 
-          <div>
-            <div className="flex items-center justify-between">
+          {itemType === 'recovery_codes' ? (
+            <div className="sm:col-span-2">
               <label
                 htmlFor="service-password"
                 className="block font-mono text-[11px] tracking-[0.04em] text-text-secondary uppercase"
               >
-                Password
+                Recovery Codes (One per line)
               </label>
-              <button
-                type="button"
-                onClick={() => setGeneratorOpen(true)}
-                className="inline-flex items-center gap-1 text-[11px] font-medium text-link hover:underline"
-              >
-                <Wand2 className="h-3 w-3" />
-                <span>Generate</span>
-              </button>
-            </div>
-            <div className="relative mt-1.5">
-              <KeyRound className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-text-faint" />
-              <input
+              <textarea
                 id="service-password"
-                type={showPassword ? 'text' : 'password'}
+                rows={5}
                 required
-                maxLength={MAX_PASSWORD_LENGTH}
+                maxLength={MAX_RECOVERY_CODES_LENGTH}
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
-                placeholder="Enter or generate"
-                className="h-10 w-full rounded-[2px] border border-border-input bg-background pr-10 pl-9 font-mono text-sm text-text-primary placeholder:text-text-faint focus:border-product-accent focus:outline-none"
+                placeholder={'abcd-1234-efgh\nijkl-5678-mnop\n...'}
+                className="mt-1.5 w-full rounded-[2px] border border-border-input bg-background p-3 font-mono text-sm text-text-primary placeholder:text-text-faint focus:border-product-accent focus:outline-none"
               />
-              <button
-                type="button"
-                onClick={() => setShowPassword((prev) => !prev)}
-                aria-label={showPassword ? 'Hide password' : 'Show password'}
-                className="absolute inset-y-0 right-0 flex w-9 items-center justify-center text-text-faint hover:text-text-primary"
-              >
-                {showPassword ? (
-                  <EyeOff className="h-4 w-4" />
-                ) : (
-                  <Eye className="h-4 w-4" />
-                )}
-              </button>
             </div>
-          </div>
+          ) : (
+            <div>
+              <div className="flex items-center justify-between">
+                <label
+                  htmlFor="service-password"
+                  className="block font-mono text-[11px] tracking-[0.04em] text-text-secondary uppercase"
+                >
+                  {itemType === 'api_key' ? 'API Key / Secret Token' : 'Password'}
+                </label>
+                {itemType === 'login' && (
+                  <button
+                    type="button"
+                    onClick={() => setGeneratorOpen(true)}
+                    className="inline-flex items-center gap-1 text-[11px] font-medium text-link hover:underline"
+                  >
+                    <Wand2 className="h-3 w-3" />
+                    <span>Generate</span>
+                  </button>
+                )}
+              </div>
+              <div className="relative mt-1.5">
+                <KeyRound className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-text-faint" />
+                <input
+                  id="service-password"
+                  type={showPassword ? 'text' : 'password'}
+                  required
+                  maxLength={
+                    itemType === 'api_key'
+                      ? MAX_API_KEY_LENGTH
+                      : MAX_PASSWORD_LENGTH
+                  }
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  placeholder={
+                    itemType === 'api_key'
+                      ? 'sk_live_... or bearer token'
+                      : 'Enter or generate'
+                  }
+                  className="h-10 w-full rounded-[2px] border border-border-input bg-background pr-10 pl-9 font-mono text-sm text-text-primary placeholder:text-text-faint focus:border-product-accent focus:outline-none"
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowPassword((prev) => !prev)}
+                  aria-label={showPassword ? 'Hide secret' : 'Show secret'}
+                  className="absolute inset-y-0 right-0 flex w-9 items-center justify-center text-text-faint hover:text-text-primary"
+                >
+                  {showPassword ? (
+                    <EyeOff className="h-4 w-4" />
+                  ) : (
+                    <Eye className="h-4 w-4" />
+                  )}
+                </button>
+              </div>
+            </div>
+          )}
 
           <div ref={groupDropdownRef} className="relative sm:col-span-2">
             <label
               htmlFor="service-group"
               className="block font-mono text-[11px] tracking-[0.04em] text-text-secondary uppercase"
             >
-              Group (Optional)
+              Group / Folder &amp; Custom Icon (Optional)
             </label>
-            <div className="relative mt-1.5">
-              <Folder className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-text-faint" />
-              <input
-                id="service-group"
-                type="text"
-                maxLength={60}
-                value={group}
-                onFocus={() => setGroupDropdownOpen(true)}
-                onChange={(e) => {
-                  setGroup(e.target.value);
-                  setGroupDropdownOpen(true);
-                }}
-                placeholder="Select existing group or type a new one…"
-                className="h-10 w-full rounded-[2px] border border-border-input bg-background pr-10 pl-9 text-sm text-text-primary placeholder:text-text-faint focus:border-product-accent focus:outline-none"
-              />
-              <button
-                type="button"
-                aria-label="Toggle group dropdown"
-                aria-expanded={groupDropdownOpen}
-                onClick={() => setGroupDropdownOpen((prev) => !prev)}
-                className="absolute inset-y-0 right-0 flex w-9 items-center justify-center text-text-faint hover:text-text-primary"
-              >
-                <ChevronDown
-                  className={`h-4 w-4 transition-transform ${
-                    groupDropdownOpen ? 'rotate-180' : ''
-                  }`}
+            <div className="mt-1.5 flex items-center gap-2">
+              <div className="relative flex-1">
+                <Folder className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-text-faint" />
+                <input
+                  id="service-group"
+                  type="text"
+                  maxLength={60}
+                  value={group}
+                  onFocus={() => setGroupDropdownOpen(true)}
+                  onChange={(e) => {
+                    setGroup(e.target.value);
+                    setGroupDropdownOpen(true);
+                  }}
+                  placeholder="Select existing group or type a new one (Work, Personal, Editing, Gaming…)"
+                  className="h-10 w-full rounded-[2px] border border-border-input bg-background pr-10 pl-9 text-sm text-text-primary placeholder:text-text-faint focus:border-product-accent focus:outline-none"
                 />
-              </button>
+                <button
+                  type="button"
+                  aria-label="Toggle group dropdown"
+                  aria-expanded={groupDropdownOpen}
+                  onClick={() => setGroupDropdownOpen((prev) => !prev)}
+                  className="absolute inset-y-0 right-0 flex w-9 items-center justify-center text-text-faint hover:text-text-primary"
+                >
+                  <ChevronDown
+                    className={`h-4 w-4 transition-transform ${
+                      groupDropdownOpen ? 'rotate-180' : ''
+                    }`}
+                  />
+                </button>
+              </div>
+              <FolderIconPicker groupName={group} align="right" size="md" />
             </div>
 
             {groupDropdownOpen && (
@@ -395,7 +542,10 @@ export function CredentialForm() {
                           }`}
                         >
                           <span className="inline-flex items-center gap-2">
-                            <Folder className="h-3.5 w-3.5 text-product-accent" />
+                            <FolderIconGlyph
+                              iconId={getFolderIconId(g, folderIconMap)}
+                              className="h-3.5 w-3.5 text-product-accent"
+                            />
                             <span>{g}</span>
                           </span>
                           {selected && (
@@ -432,7 +582,10 @@ export function CredentialForm() {
                           }`}
                         >
                           <span className="inline-flex items-center gap-2">
-                            <Folder className="h-3.5 w-3.5 text-text-faint" />
+                            <FolderIconGlyph
+                              iconId={getFolderIconId(g, folderIconMap)}
+                              className="h-3.5 w-3.5 text-text-faint"
+                            />
                             <span>{g}</span>
                           </span>
                           {selected && (
@@ -493,11 +646,19 @@ export function CredentialForm() {
 
         <div className="mt-5 flex flex-wrap items-center justify-between gap-3 border-t border-border pt-4">
           <p className="font-mono text-[11px] text-text-faint">
-            Only the 5-char SHA-1 prefix is sent for HIBP verification.
+            {itemType === 'login'
+              ? 'Only the 5-char SHA-1 prefix is sent for HIBP verification.'
+              : 'Stored locally in your encrypted AES-256-GCM vault (no external assessment).'}
           </p>
           <div className="flex items-center gap-2.5">
             <Link
-              href="/vault"
+              href={
+                itemType === 'recovery_codes'
+                  ? '/recovery-codes'
+                  : itemType === 'api_key'
+                    ? '/api-keys'
+                    : '/vault'
+              }
               className="inline-flex h-9 items-center rounded-[2px] border border-border px-4 text-xs font-medium text-text-secondary hover:bg-background-secondary hover:text-text-primary"
             >
               Cancel
@@ -511,18 +672,24 @@ export function CredentialForm() {
                 <>
                   <Loader2 className="h-3.5 w-3.5 animate-spin" />
                   <span>
-                    {elapsedSeconds >= 2
-                      ? `Assessing… ${elapsedSeconds}s`
-                      : 'Assessing…'}
+                    {itemType !== 'login'
+                      ? 'Saving…'
+                      : elapsedSeconds >= 2
+                        ? `Assessing… ${elapsedSeconds}s`
+                        : 'Assessing…'}
                   </span>
                 </>
               ) : (
                 <>
                   <ShieldCheck className="h-3.5 w-3.5" />
                   <span>
-                    {editingEntry
-                      ? 'Update & Re-Assess'
-                      : 'Assess & Save'}
+                    {itemType !== 'login'
+                      ? editingEntry
+                        ? 'Update'
+                        : 'Save'
+                      : editingEntry
+                        ? 'Update & Re-Assess'
+                        : 'Assess & Save'}
                   </span>
                 </>
               )}
@@ -541,7 +708,13 @@ export function CredentialForm() {
         entry={completedEntry}
         onClose={() => {
           setCompletedEntry(null);
-          router.push('/vault');
+          router.push(
+            itemType === 'recovery_codes'
+              ? '/recovery-codes'
+              : itemType === 'api_key'
+                ? '/api-keys'
+                : '/vault'
+          );
         }}
       />
     </div>

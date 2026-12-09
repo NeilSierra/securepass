@@ -42,6 +42,30 @@ export function createOfflineSecurityResult(
   };
 }
 
+export function createLocalOnlySecurityResult(
+  hibpMessage: string,
+  safeBrowsingMessage: string
+): SecurityResult {
+  return {
+    hibp: {
+      status: 'unavailable',
+      exposureCount: 0,
+      message: hibpMessage,
+    },
+    safeBrowsing: {
+      status: 'unavailable',
+      threats: [],
+      message: safeBrowsingMessage,
+    },
+    overallRisk: 'low',
+    checkedAt: new Date().toISOString(),
+    timings: {
+      hibp: 0,
+      safeBrowsing: 0,
+    },
+  };
+}
+
 export async function runZeroKnowledgeSecurityCheck(
   password: string,
   normalizedUrl: string
