@@ -253,6 +253,60 @@ export function QrTransfer() {
     [addToast, stopCamera]
   );
 
+  useEffect(() => {
+    if (!scanning) return;
+    const video = videoRef.current;
+    const stream = streamRef.current;
+    if (!video || !stream) return;
+
+    let active = true;
+    video.srcObject = stream;
+    void video.play().catch(() => {
+      if (active) {
+        stopCamera();
+        setCameraError(
+          'Unable to start camera preview. Upload a QR image or paste the payload below.'
+        );
+      }
+    });
+
+    const scanFrame = () => {
+      if (!active || !streamRef.current || !videoRef.current || !canvasRef.current) {
+        return;
+      }
+      const v = videoRef.current;
+      const c = canvasRef.current;
+      if (v.readyState >= v.HAVE_CURRENT_DATA && v.videoWidth > 0) {
+        c.width = v.videoWidth;
+        c.height = v.videoHeight;
+        const ctx = c.getContext('2d', { willReadFrequently: true });
+        if (ctx) {
+          ctx.drawImage(v, 0, 0, c.width, c.height);
+          const imgData = ctx.getImageData(0, 0, c.width, c.height);
+          const code = jsQR(imgData.data, imgData.width, imgData.height, {
+            inversionAttempts: 'attemptBoth',
+          });
+          if (code?.data) {
+            processScannedPayload(code.data);
+          }
+        }
+      }
+      if (active) {
+        rafRef.current = requestAnimationFrame(scanFrame);
+      }
+    };
+
+    rafRef.current = requestAnimationFrame(scanFrame);
+
+    return () => {
+      active = false;
+      if (rafRef.current !== null) {
+        cancelAnimationFrame(rafRef.current);
+        rafRef.current = null;
+      }
+    };
+  }, [scanning, processScannedPayload, stopCamera]);
+
   const startCamera = async () => {
     setCameraError(null);
     setReceiveError(null);
@@ -269,40 +323,16 @@ export function QrTransfer() {
     }
 
     try {
-      const stream = await navigator.mediaDevices.getUserMedia({
-        video: { facingMode: 'environment' },
-      });
+      let stream: MediaStream;
+      try {
+        stream = await navigator.mediaDevices.getUserMedia({
+          video: { facingMode: { ideal: 'environment' } },
+        });
+      } catch {
+        stream = await navigator.mediaDevices.getUserMedia({ video: true });
+      }
       streamRef.current = stream;
       setScanning(true);
-
-      const video = videoRef.current;
-      if (!video) return;
-      video.srcObject = stream;
-      await video.play();
-
-      const scanFrame = () => {
-        if (!streamRef.current || !videoRef.current || !canvasRef.current) {
-          return;
-        }
-        const v = videoRef.current;
-        const c = canvasRef.current;
-        if (v.readyState === v.HAVE_ENOUGH_DATA && v.videoWidth > 0) {
-          c.width = v.videoWidth;
-          c.height = v.videoHeight;
-          const ctx = c.getContext('2d', { willReadFrequently: true });
-          if (ctx) {
-            ctx.drawImage(v, 0, 0, c.width, c.height);
-            const imgData = ctx.getImageData(0, 0, c.width, c.height);
-            const code = jsQR(imgData.data, imgData.width, imgData.height);
-            if (code?.data) {
-              processScannedPayload(code.data);
-            }
-          }
-        }
-        rafRef.current = requestAnimationFrame(scanFrame);
-      };
-
-      rafRef.current = requestAnimationFrame(scanFrame);
     } catch {
       stopCamera();
       setCameraError(
@@ -332,7 +362,9 @@ export function QrTransfer() {
         }
         ctx.drawImage(img, 0, 0);
         const imgData = ctx.getImageData(0, 0, canvas.width, canvas.height);
-        const code = jsQR(imgData.data, imgData.width, imgData.height);
+        const code = jsQR(imgData.data, imgData.width, imgData.height, {
+          inversionAttempts: 'attemptBoth',
+        });
         if (code?.data) {
           processScannedPayload(code.data);
         } else {
