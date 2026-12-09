@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import QRCode from 'qrcode';
@@ -48,6 +48,7 @@ export function QrTransfer() {
   const [secondsLeft, setSecondsLeft] = useState(0);
   const [qrDataUrl, setQrDataUrl] = useState<string | null>(null);
   const [qrError, setQrError] = useState<string | null>(null);
+  const [sendChunks, setSendChunks] = useState<string[]>([]);
 
   // --- Receive State ---
   const [scanning, setScanning] = useState(false);
@@ -119,27 +120,49 @@ export function QrTransfer() {
     return () => clearInterval(interval);
   }, [revealed]);
 
-  const sendChunks = useMemo(() => {
-    if (!revealed) return [];
-    const envelope = loadEncryptedVault();
-    if (!envelope) return [];
-    const serialized = JSON.stringify(envelope, null, 0);
-    if (serialized.length <= CHUNK_SIZE) {
-      return [serialized];
+  useEffect(() => {
+    let cancelled = false;
+    if (!revealed) {
+      setSendChunks([]);
+      return;
     }
-    const parts: string[] = [];
-    const total = Math.ceil(serialized.length / CHUNK_SIZE);
-    for (let i = 0; i < total; i += 1) {
-      const slice = serialized.slice(i * CHUNK_SIZE, (i + 1) * CHUNK_SIZE);
-      const payload: ChunkPayload = {
-        type: 'securepass-vault-chunk',
-        part: i + 1,
-        total,
-        data: slice,
-      };
-      parts.push(JSON.stringify(payload));
-    }
-    return parts;
+
+    loadEncryptedVault()
+      .then((envelope) => {
+        if (cancelled) return;
+        if (!envelope) {
+          setSendChunks([]);
+          return;
+        }
+        const serialized = JSON.stringify(envelope, null, 0);
+        if (serialized.length <= CHUNK_SIZE) {
+          setSendChunks([serialized]);
+          return;
+        }
+        const parts: string[] = [];
+        const total = Math.ceil(serialized.length / CHUNK_SIZE);
+        for (let i = 0; i < total; i += 1) {
+          const slice = serialized.slice(i * CHUNK_SIZE, (i + 1) * CHUNK_SIZE);
+          const payload: ChunkPayload = {
+            type: 'securepass-vault-chunk',
+            part: i + 1,
+            total,
+            data: slice,
+          };
+          parts.push(JSON.stringify(payload));
+        }
+        setSendChunks(parts);
+      })
+      .catch(() => {
+        if (!cancelled) {
+          setSendChunks([]);
+          setQrError('Failed to read encrypted vault from IndexedDB.');
+        }
+      });
+
+    return () => {
+      cancelled = true;
+    };
   }, [revealed]);
 
   const safeIndex = Math.min(chunkIndex, Math.max(0, sendChunks.length - 1));
