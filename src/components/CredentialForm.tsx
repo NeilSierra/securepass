@@ -211,7 +211,7 @@ export function CredentialForm() {
       ssoParentId: itemType === 'login' && authMethod === 'sso' ? ssoParentId : undefined,
       serviceName,
       url,
-      username,
+      username: itemType === 'login' && authMethod === 'sso' ? '' : username,
       password: itemType === 'login' && authMethod === 'sso' ? '' : password,
       notes,
     });
@@ -265,7 +265,7 @@ export function CredentialForm() {
           ssoParentId: isSsoLogin ? ssoParentId : undefined,
           serviceName,
           url: finalUrl,
-          username,
+          username: isSsoLogin ? '' : username,
           password: isSsoLogin ? '' : password,
           group,
           notes,
@@ -465,42 +465,40 @@ export function CredentialForm() {
             </div>
           </div>
 
-          <div>
-            <label
-              htmlFor="service-username"
-              className="block font-mono text-[11px] tracking-[0.04em] text-text-secondary uppercase"
-            >
-              {itemType === 'api_key'
-                ? 'Key Label / Env Var (Optional)'
-                : itemType === 'recovery_codes'
-                  ? 'Account Label (Optional)'
-                  : authMethod === 'sso'
-                    ? 'Username / Email (Optional)'
+          {!(itemType === 'login' && authMethod === 'sso') && (
+            <div>
+              <label
+                htmlFor="service-username"
+                className="block font-mono text-[11px] tracking-[0.04em] text-text-secondary uppercase"
+              >
+                {itemType === 'api_key'
+                  ? 'Key Label / Env Var (Optional)'
+                  : itemType === 'recovery_codes'
+                    ? 'Account Label (Optional)'
                     : 'Username / Email'}
-            </label>
-            <div className="relative mt-1.5">
-              <User className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-text-faint" />
-              <input
-                id="service-username"
-                type="text"
-                required={itemType === 'login' && authMethod !== 'sso'}
-                maxLength={256}
-                value={username}
-                onChange={(e) => setUsername(e.target.value)}
-                placeholder={
-                  itemType === 'api_key'
-                    ? 'e.g. OPENAI_API_KEY'
-                    : authMethod === 'sso'
-                      ? "Defaults to parent account's username"
+              </label>
+              <div className="relative mt-1.5">
+                <User className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-text-faint" />
+                <input
+                  id="service-username"
+                  type="text"
+                  required={itemType === 'login'}
+                  maxLength={256}
+                  value={username}
+                  onChange={(e) => setUsername(e.target.value)}
+                  placeholder={
+                    itemType === 'api_key'
+                      ? 'e.g. OPENAI_API_KEY'
                       : 'alex@company.com'
-                }
-                className="h-10 w-full rounded-[2px] border border-border-input bg-background pr-3 pl-9 font-mono text-sm text-text-primary placeholder:text-text-faint focus:border-product-accent focus:outline-none"
-              />
+                  }
+                  className="h-10 w-full rounded-[2px] border border-border-input bg-background pr-3 pl-9 font-mono text-sm text-text-primary placeholder:text-text-faint focus:border-product-accent focus:outline-none"
+                />
+              </div>
             </div>
-          </div>
+          )}
 
           {itemType === 'login' && authMethod === 'sso' ? (
-            <div ref={ssoDropdownRef} className="relative">
+            <div ref={ssoDropdownRef} className="relative sm:col-span-2">
               <label
                 htmlFor="sso-parent-trigger"
                 className="block font-mono text-[11px] tracking-[0.04em] text-text-secondary uppercase"
