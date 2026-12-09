@@ -1,4 +1,4 @@
-export const APP_VERSION = '1.3.4';
+export const APP_VERSION = '1.3.5';
 
 export interface ReleaseNote {
   version: string;
@@ -8,6 +8,16 @@ export interface ReleaseNote {
 }
 
 export const PATCH_NOTES: ReleaseNote[] = [
+  {
+    version: '1.3.5',
+    date: '2026-12-09',
+    title: 'Grid View Default & Risk Border Indicators',
+    changes: [
+      'Set Grid as the default vault layout across Accounts Vault, API Keys, and Recovery Codes.',
+      'Replaced the bottom risk and folder badges on Grid cards with a color-coded left border reflecting the entry risk level (high, low, or incomplete).',
+      'Disabled native browser auto-suggest and added folder search inside the Group / Folder dropdown in /add.',
+    ],
+  },
   {
     version: '1.3.4',
     date: '2026-12-09',

@@ -62,8 +62,8 @@ const VIEW_OPTIONS: Array<{
   label: string;
   Icon: React.ComponentType<{ className?: string }>;
 }> = [
-  { id: 'list', label: 'List', Icon: List },
   { id: 'grid', label: 'Grid', Icon: LayoutGrid },
+  { id: 'list', label: 'List', Icon: List },
   { id: 'table', label: 'Table', Icon: Table2 },
 ];
 
@@ -130,7 +130,7 @@ export function Vault({ section = 'login' }: { section?: VaultItemType }) {
   } = useVault();
 
   const [filter, setFilter] = useState<VaultFilter>(validFilter);
-  const [viewMode, setViewMode] = useState<VaultViewMode>('list');
+  const [viewMode, setViewMode] = useState<VaultViewMode>('grid');
   const folderIconMap = useFolderIconMap();
   const [sortBy, setSortBy] = useState<VaultSort>('updated');
   const [sortOpen, setSortOpen] = useState(false);
@@ -426,54 +426,44 @@ export function Vault({ section = 'login' }: { section?: VaultItemType }) {
   const renderCredentialGridCard = (entry: CredentialEntry) => {
     const typeLabel = getEntryTypeLabel(entry);
     const risk = entry.securityResult?.overallRisk ?? 'unknown';
+    const riskLeftBorder =
+      section !== 'login'
+        ? ''
+        : risk === 'high'
+          ? 'border-l-[3px] border-l-status-error'
+          : risk === 'low'
+            ? 'border-l-[3px] border-l-status-success'
+            : 'border-l-[3px] border-l-status-warning';
+
     return (
       <button
         key={entry.id}
         type="button"
         onClick={() => setDetailEntryId(entry.id)}
-        className="group flex flex-col justify-between gap-3 rounded-[4px] border border-border bg-background p-3.5 text-left transition-colors hover:border-border-input hover:bg-background-secondary/50"
+        className={`group flex items-center justify-between gap-3 rounded-[4px] border border-border bg-background p-3.5 text-left transition-colors hover:border-border-input hover:bg-background-secondary/50 ${riskLeftBorder}`}
       >
-        <div className="flex items-start justify-between gap-2">
-          <div className="flex min-w-0 items-center gap-2.5">
-            <ServiceLogo url={entry.url} name={entry.serviceName} size="md" />
-            <div className="min-w-0">
-              <div className="flex items-center gap-2">
-                <h2 className="truncate text-sm font-medium text-text-primary">
-                  {entry.serviceName}
-                </h2>
-                {typeLabel && (
-                  <span className="inline-flex shrink-0 items-center gap-1 font-mono text-[10px] leading-none font-medium tracking-[0.04em] text-link uppercase">
-                    {entry.authMethod === 'sso' && (
-                      <Users className="h-2.5 w-2.5 shrink-0" />
-                    )}
-                    <span>{typeLabel}</span>
-                  </span>
-                )}
-              </div>
-              <p className="truncate font-mono text-xs text-text-secondary">
-                {getEntrySubtitle(entry)}
-              </p>
+        <div className="flex min-w-0 flex-1 items-center gap-2.5">
+          <ServiceLogo url={entry.url} name={entry.serviceName} size="md" />
+          <div className="min-w-0 flex-1">
+            <div className="flex items-center gap-2">
+              <h2 className="truncate text-sm font-medium text-text-primary">
+                {entry.serviceName}
+              </h2>
+              {typeLabel && (
+                <span className="inline-flex shrink-0 items-center gap-1 font-mono text-[10px] leading-none font-medium tracking-[0.04em] text-link uppercase">
+                  {entry.authMethod === 'sso' && (
+                    <Users className="h-2.5 w-2.5 shrink-0" />
+                  )}
+                  <span>{typeLabel}</span>
+                </span>
+              )}
             </div>
+            <p className="truncate font-mono text-xs text-text-secondary">
+              {getEntrySubtitle(entry)}
+            </p>
           </div>
-          <ChevronRight className="h-4 w-4 shrink-0 text-text-faint transition-transform group-hover:translate-x-0.5 group-hover:text-product-accent" />
         </div>
-
-        <div className="flex flex-wrap items-center justify-between gap-1.5 border-t border-border pt-2.5">
-          <div className="flex flex-wrap items-center gap-1.5">
-            {section === 'login' && (
-              <SecurityBadge kind="overall" status={risk} />
-            )}
-          </div>
-          {entry.group && (
-            <span className="inline-flex items-center gap-1 rounded-[2px] border border-border bg-background-secondary px-1.5 py-0.5 font-mono text-[10px] text-text-secondary">
-              <FolderIconGlyph
-                iconId={getFolderIconId(entry.group, folderIconMap)}
-                className="h-2.5 w-2.5 text-product-accent"
-              />
-              <span className="max-w-[90px] truncate">{entry.group}</span>
-            </span>
-          )}
-        </div>
+        <ChevronRight className="h-4 w-4 shrink-0 text-text-faint transition-transform group-hover:translate-x-0.5 group-hover:text-product-accent" />
       </button>
     );
   };
