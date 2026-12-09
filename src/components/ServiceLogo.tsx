@@ -22,7 +22,7 @@ export function ServiceLogo({ url, name, size = 'md' }: ServiceLogoProps) {
     return (
       <span
         aria-hidden="true"
-        className={`inline-flex shrink-0 items-center justify-center border border-border bg-background-secondary text-text-faint ${boxClass}`}
+        className={`inline-flex shrink-0 items-center justify-center bg-transparent text-text-faint ${boxClass}`}
       >
         <Globe className={iconClass} />
       </span>
@@ -31,7 +31,7 @@ export function ServiceLogo({ url, name, size = 'md' }: ServiceLogoProps) {
 
   return (
     <span
-      className={`inline-flex shrink-0 items-center justify-center overflow-hidden border border-border bg-background-secondary ${boxClass}`}
+      className={`inline-flex shrink-0 items-center justify-center overflow-hidden bg-transparent ${boxClass}`}
     >
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img
@@ -39,7 +39,7 @@ export function ServiceLogo({ url, name, size = 'md' }: ServiceLogoProps) {
         alt={`${name} icon`}
         width={size === 'sm' ? 16 : 20}
         height={size === 'sm' ? 16 : 20}
-        className={`${iconClass} object-contain`}
+        className={`${iconClass} object-contain mix-blend-multiply dark:mix-blend-normal`}
         loading="lazy"
         onError={() => setFailed(true)}
       />

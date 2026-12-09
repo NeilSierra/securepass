@@ -136,8 +136,10 @@ export function FolderIconPicker({
         }
         aria-label={`Customize folder icon for ${groupName || 'folder'}`}
         aria-expanded={open}
-        className={`inline-flex items-center justify-center rounded-[2px] border border-border bg-background text-product-accent transition-colors hover:border-product-accent hover:bg-background-secondary disabled:cursor-not-allowed disabled:opacity-50 ${
-          size === 'md' ? 'h-9 w-9' : 'h-6 w-6'
+        className={`inline-flex items-center justify-center rounded-[2px] border text-product-accent transition-colors hover:border-product-accent hover:bg-background-secondary disabled:cursor-not-allowed disabled:opacity-50 ${
+          size === 'md'
+            ? 'h-9 w-9 border-border bg-background'
+            : 'h-6 w-6 border-transparent bg-transparent'
         }`}
       >
         <FolderIconGlyph

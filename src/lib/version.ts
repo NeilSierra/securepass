@@ -16,6 +16,7 @@ export const PATCH_NOTES: ReleaseNote[] = [
       'Improved Light Mode contrast across secondary surfaces, hairline borders, input outlines, and muted/faint mono labels.',
       'Deepened Light Mode status colors (success, warning, error) and Iris link/accent tokens for sharper WCAG readability.',
       'Set default inactivity auto-lock timeout to 5 minutes.',
+      'Removed background boxes from service favicons and folder icon buttons for a cleaner transparent look.',
     ],
   },
   {
