@@ -132,6 +132,27 @@
     min-height: 100vh;
   }
 
+  ::selection {
+    background-color: color-mix(in srgb, #6c35f5 24%, transparent);
+    color: var(--sp-text-primary);
+  }
+
+  input,
+  textarea,
+  select {
+    caret-color: var(--sp-product-accent);
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--sp-product-accent);
+    outline-offset: 2px;
+  }
+
+  .font-mono,
+  table {
+    font-variant-numeric: tabular-nums;
+  }
+
   * {
     border-color: var(--sp-border);
     scrollbar-width: thin;

@@ -19,6 +19,7 @@ import {
   Search,
   Table2,
   Upload,
+  Users,
 } from 'lucide-react';
 import { useVault } from '@/context/VaultContext';
 import type {
@@ -370,14 +371,9 @@ export function Vault({ section = 'login' }: { section?: VaultItemType }) {
   };
 
   const getEntryTypeLabel = (entry: CredentialEntry): string | null => {
-    if (entry.itemType === 'api_key') return 'API Key';
+    if (entry.itemType === 'api_key') return 'API';
     if (entry.itemType === 'recovery_codes') return 'Recovery';
-    if (entry.authMethod === 'sso') {
-      const parent = entry.ssoParentId
-        ? credentials.find((c) => c.id === entry.ssoParentId)
-        : undefined;
-      return parent ? `SSO · ${parent.serviceName}` : 'SSO';
-    }
+    if (entry.authMethod === 'sso') return 'SSO';
     return null;
   };
 
@@ -418,8 +414,11 @@ export function Vault({ section = 'login' }: { section?: VaultItemType }) {
                 {entry.serviceName}
               </h2>
               {typeLabel && (
-                <span className="shrink-0 rounded-[2px] border border-border bg-promo-bg px-1.5 py-0.5 font-mono text-[10px] tracking-[0.04em] text-link uppercase">
-                  {typeLabel}
+                <span className="inline-flex max-w-[160px] shrink-0 items-center gap-1 font-mono text-[10px] leading-none font-medium tracking-[0.04em] text-link uppercase">
+                  {entry.authMethod === 'sso' && (
+                    <Users className="h-2.5 w-2.5 shrink-0" />
+                  )}
+                  <span className="truncate">{typeLabel}</span>
                 </span>
               )}
             </div>
@@ -448,9 +447,19 @@ export function Vault({ section = 'login' }: { section?: VaultItemType }) {
           <div className="flex min-w-0 items-center gap-2.5">
             <ServiceLogo url={entry.url} name={entry.serviceName} size="md" />
             <div className="min-w-0">
-              <h2 className="truncate text-sm font-medium text-text-primary">
-                {entry.serviceName}
-              </h2>
+              <div className="flex items-center gap-2">
+                <h2 className="truncate text-sm font-medium text-text-primary">
+                  {entry.serviceName}
+                </h2>
+                {typeLabel && (
+                  <span className="inline-flex shrink-0 items-center gap-1 font-mono text-[10px] leading-none font-medium tracking-[0.04em] text-link uppercase">
+                    {entry.authMethod === 'sso' && (
+                      <Users className="h-2.5 w-2.5 shrink-0" />
+                    )}
+                    <span>{typeLabel}</span>
+                  </span>
+                )}
+              </div>
               <p className="truncate font-mono text-xs text-text-secondary">
                 {getEntrySubtitle(entry)}
               </p>
@@ -463,11 +472,6 @@ export function Vault({ section = 'login' }: { section?: VaultItemType }) {
           <div className="flex flex-wrap items-center gap-1.5">
             {section === 'login' && (
               <SecurityBadge kind="overall" status={risk} />
-            )}
-            {typeLabel && (
-              <span className="rounded-[2px] border border-border bg-promo-bg px-1.5 py-0.5 font-mono text-[10px] tracking-[0.04em] text-link uppercase">
-                {typeLabel}
-              </span>
             )}
           </div>
           {entry.group && (
@@ -506,8 +510,17 @@ export function Vault({ section = 'login' }: { section?: VaultItemType }) {
             return (
               <tr
                 key={entry.id}
+                tabIndex={0}
+                role="button"
+                aria-label={`Open ${entry.serviceName}`}
                 onClick={() => setDetailEntryId(entry.id)}
-                className="cursor-pointer transition-colors hover:bg-background-secondary/60"
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' || e.key === ' ') {
+                    e.preventDefault();
+                    setDetailEntryId(entry.id);
+                  }
+                }}
+                className="cursor-pointer transition-colors hover:bg-background-secondary/60 focus-visible:bg-background-secondary/80"
               >
                 <td className="px-3.5 py-2.5">
                   <div className="flex items-center gap-2.5">
@@ -522,8 +535,17 @@ export function Vault({ section = 'login' }: { section?: VaultItemType }) {
                   </div>
                 </td>
                 <td className="px-3 py-2.5">
-                  <span className="rounded-[2px] border border-border bg-background-secondary px-1.5 py-0.5 font-mono text-[10px] text-text-secondary uppercase">
-                    {typeLabel}
+                  <span
+                    className={`inline-flex max-w-[140px] items-center gap-1 font-mono text-[10px] leading-none uppercase ${
+                      entry.authMethod === 'sso' || (entry.itemType && entry.itemType !== 'login')
+                        ? 'font-medium text-link'
+                        : 'text-text-secondary'
+                    }`}
+                  >
+                    {entry.authMethod === 'sso' && (
+                      <Users className="h-2.5 w-2.5 shrink-0" />
+                    )}
+                    <span className="truncate">{typeLabel}</span>
                   </span>
                 </td>
                 <td className="max-w-[200px] truncate px-3 py-2.5 font-mono text-text-secondary">

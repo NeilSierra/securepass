@@ -147,12 +147,15 @@ export function CredentialDetailModal({
                   {entry.serviceName}
                 </h2>
                 {itemType !== 'login' ? (
-                  <span className="rounded-[2px] border border-border bg-promo-bg px-1.5 py-0.5 font-mono text-[10px] tracking-[0.04em] text-link uppercase">
+                  <span className="font-mono text-[10px] leading-none font-medium tracking-[0.04em] text-link uppercase">
                     {itemType === 'api_key' ? 'API Key' : 'Recovery Codes'}
                   </span>
                 ) : isSso ? (
-                  <span className="rounded-[2px] border border-border bg-promo-bg px-1.5 py-0.5 font-mono text-[10px] tracking-[0.04em] text-link uppercase">
-                    SSO
+                  <span className="inline-flex items-center gap-1 font-mono text-[10px] leading-none font-medium tracking-[0.04em] text-link uppercase">
+                    <Users className="h-2.5 w-2.5 shrink-0" />
+                    <span>
+                      {ssoParent ? `SSO · ${ssoParent.serviceName}` : 'SSO'}
+                    </span>
                   </span>
                 ) : null}
                 {entry.group && (

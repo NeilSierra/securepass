@@ -527,7 +527,7 @@ export function QrTransfer() {
                     </div>
                   )}
 
-                  <div className="mt-3 flex items-center gap-2">
+                  <div className="mt-3 flex items-center gap-2" aria-live="polite">
                     <span className="font-mono text-[11px] text-status-warning">
                       Auto-hides in {secondsLeft}s
                     </span>
@@ -615,7 +615,10 @@ export function QrTransfer() {
               <canvas ref={canvasRef} className="hidden" />
 
               {expectedTotal !== null && (
-                <div className="rounded-[4px] border border-border bg-background-secondary px-3 py-2 font-mono text-xs text-text-primary">
+                <div
+                  aria-live="polite"
+                  className="rounded-[4px] border border-border bg-background-secondary px-3 py-2 font-mono text-xs text-text-primary"
+                >
                   Multi-part QR progress: {chunkParts.size} / {expectedTotal}{' '}
                   parts scanned
                 </div>
@@ -641,7 +644,7 @@ export function QrTransfer() {
                     value={manualPayload}
                     onChange={(e) => setManualPayload(e.target.value)}
                     placeholder='{"version":1,"salt":...}'
-                    className="h-9 flex-1 rounded-[2px] border border-border-input bg-background px-3 font-mono text-xs text-text-primary placeholder:text-text-faint focus:border-product-accent focus:outline-none"
+                    className="h-10 flex-1 rounded-[2px] border border-border-input bg-background px-3 font-mono text-xs text-text-primary placeholder:text-text-faint focus:border-product-accent focus:outline-none"
                   />
                   <button
                     type="button"
@@ -650,7 +653,7 @@ export function QrTransfer() {
                       lastScannedRef.current = '';
                       processScannedPayload(manualPayload);
                     }}
-                    className="inline-flex h-9 items-center rounded-[2px] border border-border bg-background px-3 text-xs font-medium text-text-primary hover:bg-background-secondary disabled:opacity-40"
+                    className="inline-flex h-10 items-center rounded-[2px] border border-border bg-background px-4 text-xs font-medium text-text-primary hover:bg-background-secondary disabled:opacity-40"
                   >
                     Load
                   </button>
