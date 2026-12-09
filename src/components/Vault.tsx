@@ -7,7 +7,6 @@ import {
   ArrowUpDown,
   Check,
   ChevronDown,
-  ChevronLeft,
   ChevronRight,
   Download,
   Layers,
@@ -56,7 +55,6 @@ const GROUP_OPTIONS: Array<{ id: VaultGroupBy; label: string; shortLabel: string
   { id: 'risk', label: 'By Risk Level', shortLabel: 'Risk' },
 ];
 
-const PAGE_SIZE = 10;
 const VIEW_STORAGE_KEY = 'securepass-vault-view';
 
 const VIEW_OPTIONS: Array<{
@@ -147,7 +145,6 @@ export function Vault({ section = 'login' }: { section?: VaultItemType }) {
 
   const [search, setSearch] = useState('');
   const [voiceModalOpen, setVoiceModalOpen] = useState(false);
-  const [currentPage, setCurrentPage] = useState(1);
   const [detailEntryId, setDetailEntryId] = useState<string | null>(null);
   const [recheckingId, setRecheckingId] = useState<string | null>(null);
   const [reportEntry, setReportEntry] = useState<CredentialEntry | null>(null);
@@ -269,21 +266,9 @@ export function Vault({ section = 'login' }: { section?: VaultItemType }) {
     });
   }, [sectionCredentials, section, search, filter, sortBy]);
 
-  useEffect(() => {
-    setCurrentPage(1);
-  }, [filter, search, sortBy, groupBy]);
-
-  const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
-  const safePage = Math.min(currentPage, totalPages);
-
-  const paginatedItems = useMemo(() => {
-    const start = (safePage - 1) * PAGE_SIZE;
-    return filtered.slice(start, start + PAGE_SIZE);
-  }, [filtered, safePage]);
-
   const groupedSections = useMemo(() => {
     const map = new Map<string, CredentialEntry[]>();
-    for (const entry of paginatedItems) {
+    for (const entry of filtered) {
       let key: string;
       if (groupBy === 'group') {
         key = entry.group?.trim() || 'Ungrouped';
@@ -314,7 +299,7 @@ export function Vault({ section = 'login' }: { section?: VaultItemType }) {
     }
 
     return keys.map((k) => ({ key: k, label: k, items: map.get(k)! }));
-  }, [paginatedItems, groupBy]);
+  }, [filtered, groupBy]);
 
   const toggleGroupCollapsed = (groupKey: string) => {
     setCollapsedGroups((prev) => {
@@ -950,63 +935,6 @@ export function Vault({ section = 'login' }: { section?: VaultItemType }) {
               </div>
             );
           })}
-
-          {totalPages > 1 && (
-            <nav
-              aria-label="Vault pagination"
-              className="flex flex-col items-center justify-between gap-2.5 rounded-[4px] border border-border bg-background-secondary px-3 py-2.5 sm:flex-row sm:px-4"
-            >
-              <span className="font-mono text-xs text-text-secondary">
-                Showing {(safePage - 1) * PAGE_SIZE + 1}–
-                {Math.min(safePage * PAGE_SIZE, filtered.length)} of{' '}
-                {filtered.length}
-              </span>
-
-              <div className="flex flex-wrap items-center justify-center gap-1">
-                <button
-                  type="button"
-                  disabled={safePage <= 1}
-                  onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
-                  aria-label="Previous page"
-                  className="inline-flex h-8 items-center gap-1 rounded-[2px] border border-border bg-background px-2.5 text-xs font-medium text-text-primary hover:bg-background-secondary disabled:opacity-40"
-                >
-                  <ChevronLeft className="h-3.5 w-3.5" />
-                  <span>Prev</span>
-                </button>
-
-                {Array.from({ length: totalPages }, (_, i) => i + 1).map(
-                  (page) => (
-                    <button
-                      key={page}
-                      type="button"
-                      onClick={() => setCurrentPage(page)}
-                      aria-current={page === safePage ? 'page' : undefined}
-                      className={`inline-flex h-8 min-w-8 items-center justify-center rounded-[2px] border px-2 font-mono text-xs transition-colors ${
-                        page === safePage
-                          ? 'border-text-primary bg-background-inverted font-medium text-text-primary-inverted'
-                          : 'border-border bg-background text-text-secondary hover:bg-background-secondary hover:text-text-primary'
-                      }`}
-                    >
-                      {page}
-                    </button>
-                  )
-                )}
-
-                <button
-                  type="button"
-                  disabled={safePage >= totalPages}
-                  onClick={() =>
-                    setCurrentPage((p) => Math.min(totalPages, p + 1))
-                  }
-                  aria-label="Next page"
-                  className="inline-flex h-8 items-center gap-1 rounded-[2px] border border-border bg-background px-2.5 text-xs font-medium text-text-primary hover:bg-background-secondary disabled:opacity-40"
-                >
-                  <span>Next</span>
-                  <ChevronRight className="h-3.5 w-3.5" />
-                </button>
-              </div>
-            </nav>
-          )}
         </div>
       )}
 
