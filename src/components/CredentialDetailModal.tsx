@@ -154,7 +154,7 @@ export function CredentialDetailModal({
                   <span className="inline-flex items-center gap-1 font-mono text-[10px] leading-none font-medium tracking-[0.04em] text-link uppercase">
                     <Users className="h-2.5 w-2.5 shrink-0" />
                     <span>
-                      {ssoParent ? `SSO · ${ssoParent.serviceName}` : 'SSO'}
+                      {ssoParent ? ssoParent.serviceName : 'SSO'}
                     </span>
                   </span>
                 ) : null}

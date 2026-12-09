@@ -373,7 +373,12 @@ export function Vault({ section = 'login' }: { section?: VaultItemType }) {
   const getEntryTypeLabel = (entry: CredentialEntry): string | null => {
     if (entry.itemType === 'api_key') return 'API';
     if (entry.itemType === 'recovery_codes') return 'Recovery';
-    if (entry.authMethod === 'sso') return 'SSO';
+    if (entry.authMethod === 'sso') {
+      const parent = entry.ssoParentId
+        ? credentials.find((c) => c.id === entry.ssoParentId)
+        : undefined;
+      return parent ? parent.serviceName : 'SSO';
+    }
     return null;
   };
 
