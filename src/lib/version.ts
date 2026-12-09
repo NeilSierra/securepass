@@ -1,4 +1,4 @@
-export const APP_VERSION = '1.3.2';
+export const APP_VERSION = '1.3.3';
 
 export interface ReleaseNote {
   version: string;
@@ -8,6 +8,16 @@ export interface ReleaseNote {
 }
 
 export const PATCH_NOTES: ReleaseNote[] = [
+  {
+    version: '1.3.3',
+    date: '2026-12-09',
+    title: 'Light Mode Contrast & Readability',
+    changes: [
+      'Improved Light Mode contrast across secondary surfaces, hairline borders, input outlines, and muted/faint mono labels.',
+      'Deepened Light Mode status colors (success, warning, error) and Iris link/accent tokens for sharper WCAG readability.',
+      'Set default inactivity auto-lock timeout to 5 minutes.',
+    ],
+  },
   {
     version: '1.3.2',
     date: '2026-12-09',
