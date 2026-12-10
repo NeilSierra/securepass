@@ -387,6 +387,14 @@ export function Vault({ section = 'login' }: { section?: VaultItemType }) {
     return entry.url || '—';
   };
 
+  const getRiskLeftBorderClass = (entry: CredentialEntry) => {
+    if (section !== 'login') return '';
+    const risk = entry.securityResult?.overallRisk ?? 'unknown';
+    if (risk === 'high') return 'border-l-[3px] border-l-status-error';
+    if (risk === 'low') return 'border-l-[3px] border-l-status-success';
+    return 'border-l-[3px] border-l-status-warning';
+  };
+
   const renderCredentialCard = (entry: CredentialEntry) => {
     const typeLabel = getEntryTypeLabel(entry);
     return (
@@ -394,7 +402,7 @@ export function Vault({ section = 'login' }: { section?: VaultItemType }) {
         key={entry.id}
         type="button"
         onClick={() => setDetailEntryId(entry.id)}
-        className="group flex w-full items-center justify-between gap-3 rounded-[4px] border border-border bg-background px-3.5 py-2.5 text-left transition-colors hover:border-border-input hover:bg-background-secondary/50"
+        className={`group flex w-full items-center justify-between gap-3 rounded-[4px] border border-border bg-background px-3.5 py-2.5 text-left transition-colors hover:border-border-input hover:bg-background-secondary/50 ${getRiskLeftBorderClass(entry)}`}
       >
         <div className="flex min-w-0 flex-1 items-center gap-3">
           <ServiceLogo url={entry.url} name={entry.serviceName} size="md" />
@@ -425,22 +433,13 @@ export function Vault({ section = 'login' }: { section?: VaultItemType }) {
 
   const renderCredentialGridCard = (entry: CredentialEntry) => {
     const typeLabel = getEntryTypeLabel(entry);
-    const risk = entry.securityResult?.overallRisk ?? 'unknown';
-    const riskLeftBorder =
-      section !== 'login'
-        ? ''
-        : risk === 'high'
-          ? 'border-l-[3px] border-l-status-error'
-          : risk === 'low'
-            ? 'border-l-[3px] border-l-status-success'
-            : 'border-l-[3px] border-l-status-warning';
 
     return (
       <button
         key={entry.id}
         type="button"
         onClick={() => setDetailEntryId(entry.id)}
-        className={`group flex items-center justify-between gap-3 rounded-[4px] border border-border bg-background p-3.5 text-left transition-colors hover:border-border-input hover:bg-background-secondary/50 ${riskLeftBorder}`}
+        className={`group flex min-w-0 items-center justify-between gap-3 rounded-[4px] border border-border bg-background p-3.5 text-left transition-colors hover:border-border-input hover:bg-background-secondary/50 ${getRiskLeftBorderClass(entry)}`}
       >
         <div className="flex min-w-0 flex-1 items-center gap-2.5">
           <ServiceLogo url={entry.url} name={entry.serviceName} size="md" />
@@ -911,7 +910,7 @@ export function Vault({ section = 'login' }: { section?: VaultItemType }) {
                       </div>
                     )}
                     {viewMode === 'grid' && (
-                      <div className="grid grid-cols-1 gap-3 pt-3 pb-1 sm:grid-cols-2 lg:grid-cols-3">
+                      <div className="grid grid-cols-2 gap-3 pt-3 pb-1 lg:grid-cols-3">
                         {section.items.map(renderCredentialGridCard)}
                       </div>
                     )}

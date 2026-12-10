@@ -1,4 +1,4 @@
-export const APP_VERSION = '1.3.5';
+export const APP_VERSION = '1.3.6';
 
 export interface ReleaseNote {
   version: string;
@@ -8,6 +8,17 @@ export interface ReleaseNote {
 }
 
 export const PATCH_NOTES: ReleaseNote[] = [
+  {
+    version: '1.3.6',
+    date: '2026-12-10',
+    title: 'Layout Stability, 2-Column Mobile Grid & List Risk Borders',
+    changes: [
+      'Added stable scrollbar gutter across all pages to prevent horizontal layout shift.',
+      'Updated Vault Grid view to display 2 columns on mobile viewports.',
+      'Added color-coded risk left borders to List view credential cards.',
+      'Added an animated dot-matrix wave background, full strength on the unlock screen and subtle on other pages.',
+    ],
+  },
   {
     version: '1.3.5',
     date: '2026-12-09',

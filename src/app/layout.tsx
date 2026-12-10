@@ -7,6 +7,7 @@ import { Navbar } from '@/components/Navbar';
 import { ServiceStatusBanner } from '@/components/ServiceStatusBanner';
 import { NotificationToast } from '@/components/NotificationToast';
 import { ServiceWorkerRegister } from '@/components/ServiceWorkerRegister';
+import { DotMatrixBackground } from '@/components/DotMatrixBackground';
 
 const inter = Inter({
   subsets: ['latin'],
@@ -63,7 +64,8 @@ export default function RootLayout({
       <body className="flex min-h-dvh flex-col bg-background text-text-primary antialiased">
         <ErrorBoundary>
           <VaultProvider>
-            <div className="relative mx-auto flex min-h-dvh w-full max-w-screen-2xl flex-col lg:flex-row lg:border-x lg:border-border">
+            <DotMatrixBackground />
+            <div className="relative z-10 mx-auto flex min-h-dvh w-full max-w-screen-2xl flex-col lg:flex-row lg:border-x lg:border-border">
               <Navbar />
               <div className="flex min-w-0 flex-1 flex-col">
                 <ServiceStatusBanner />

@@ -125,7 +125,10 @@ export function VaultGate() {
 
   if (isInitializing) {
     return (
-      <div className="mx-auto flex flex-1 w-full max-w-screen-md items-center justify-center px-4">
+      <div
+        data-vault-gate=""
+        className="mx-auto flex flex-1 w-full max-w-screen-md items-center justify-center px-4"
+      >
         <div className="font-mono text-xs tracking-[0.04em] text-text-faint uppercase">
           Initializing encrypted vault storage…
         </div>
@@ -134,11 +137,10 @@ export function VaultGate() {
   }
 
   return (
-    <section className="flex flex-1 flex-col items-center justify-center px-3 pt-16 pb-8 sm:px-6 sm:pt-10 lg:py-10">
-      <div
-        aria-hidden="true"
-        className="bg-grid pointer-events-none fixed inset-0 z-0"
-      />
+    <section
+      data-vault-gate=""
+      className="flex flex-1 flex-col items-center justify-center px-3 pt-16 pb-8 sm:px-6 sm:pt-10 lg:py-10"
+    >
       <div className="relative z-10 w-full max-w-md rounded-[4px] border border-border bg-background p-4 sm:p-8">
         <div className="text-center">
           <h1 className="text-2xl font-medium tracking-[-0.02em] text-text-primary sm:text-[28px]">

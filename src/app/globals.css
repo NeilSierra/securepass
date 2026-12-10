@@ -124,6 +124,11 @@
     font-family: var(--font-sans);
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
+    scrollbar-gutter: stable;
+  }
+
+  html:has([data-vault-gate]) {
+    scrollbar-gutter: auto;
   }
 
   body {
@@ -178,6 +183,15 @@
   *::-webkit-scrollbar-thumb:hover {
     background: #6c35f5;
   }
+}
+
+.dot-matrix-canvas {
+  opacity: 0.28;
+  transition: opacity 300ms ease-out;
+}
+
+html:has([data-vault-gate]) .dot-matrix-canvas {
+  opacity: 1;
 }
 
 .bg-grid {
