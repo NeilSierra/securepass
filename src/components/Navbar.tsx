@@ -349,12 +349,14 @@ export function Navbar() {
           {!isCompact && <span>Lock Vault</span>}
         </button>
 
-        <div className="pt-1 text-center">
+        <div className="w-full pt-1 text-center">
           <button
             type="button"
             onClick={() => setPatchNotesOpen(true)}
             title="View patch notes"
-            className="rounded-[2px] px-2 py-0.5 font-mono text-[10px] tracking-[0.04em] text-text-faint transition-colors hover:bg-background-secondary hover:text-text-primary"
+            className={`rounded-[2px] py-0.5 font-mono tracking-[0.04em] whitespace-nowrap text-text-faint transition-colors hover:bg-background-secondary hover:text-text-primary ${
+              isCompact ? 'w-full px-0 text-[9px] tracking-normal' : 'px-2 text-[10px]'
+            }`}
           >
             {isCompact ? `v${APP_VERSION}` : `SecurePass v${APP_VERSION}`}
           </button>
